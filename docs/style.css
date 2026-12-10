@@ -177,6 +177,35 @@ body::before {
   box-shadow: 0 0 0 2px var(--bg0), 0 18px 40px rgba(0, 0, 0, 0.55);
 }
 
+/* 手機與平板直式：解除 4:3 橫式外框限制，填滿直向可視高度並預留瀏海與底部安全距離 */
+@media (orientation: portrait) and (max-width: 900px) {
+  #game-wrap {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    justify-content: stretch;
+  }
+
+  #stage {
+    width: 100%;
+    flex: 1 1 0%;
+    min-height: 0;
+    aspect-ratio: auto;
+    border: none;
+    box-shadow: none;
+  }
+
+  #score-bar {
+    width: 100%;
+    flex: none;
+    height: calc(var(--bar-h) + env(safe-area-inset-bottom));
+    padding: 0 10px env(safe-area-inset-bottom);
+    border: none;
+    box-shadow: none;
+  }
+}
+
 #score-bar #score,
 #score-bar #high,
 #score-bar #total-coins {

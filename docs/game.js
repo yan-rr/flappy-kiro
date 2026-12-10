@@ -4,8 +4,10 @@
   // ---------------------------------------------------------------------------
   // 設定
   // ---------------------------------------------------------------------------
-  const W = 800; // 邏輯寬度
-  const H = 600; // 邏輯高度
+  const W = 800; // 基準邏輯寬度（4:3 桌機與場景縮圖）
+  const H = 600; // 邏輯高度（固定不變，確保各裝置重力與跳躍手感一致）
+  let gameW = W; // 目前畫布邏輯寬度（手機直式會依 #stage 實際比例動態計算）
+  let viewW = W; // 目前繪製寬度（平時等於 gameW，繪製 4:3 縮圖時暫時切回 W）
   const GROUND_H = 28;
   const GROUND_Y = H - GROUND_H;
 
@@ -735,13 +737,46 @@
     quests: document.getElementById('quests-screen'),
   };
 
+  const portraitQuery = window.matchMedia ? window.matchMedia('(orientation: portrait) and (max-width: 900px)') : null;
+  const ghostXFor = (w) => (w >= W ? CONFIG.ghostX : Math.round(clamp(w * (CONFIG.ghostX / W), 76, CONFIG.ghostX)));
+
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    for (const [cv, c] of [[canvas, mainCtx], [fadeCanvas, fadeCtx]]) {
-      cv.width = Math.round(W * dpr);
-      cv.height = Math.round(H * dpr);
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let nextW = W;
+    if (portraitQuery && portraitQuery.matches) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        nextW = clamp(Math.round(H * (rect.width / rect.height)), 240, 1200);
+      }
     }
+    const pw = Math.round(nextW * dpr);
+    const ph = Math.round(H * dpr);
+    const sizeChanged = gameW !== nextW || canvas.width !== pw || canvas.height !== ph;
+    gameW = nextW;
+    viewW = nextW;
+    if (sizeChanged) {
+      for (const [cv, c] of [[canvas, mainCtx], [fadeCanvas, fadeCtx]]) {
+        cv.width = pw;
+        cv.height = ph;
+        c.setTransform(pw / nextW, 0, 0, ph / H, 0, 0);
+      }
+    }
+    const nextGhostX = ghostXFor(gameW);
+    const dx = nextGhostX - ghost.x;
+    if (dx !== 0) {
+      ghost.x = nextGhostX;
+      if (inRun()) {
+        for (const p of pipes) p.x += dx;
+        for (const c of coins) c.x += dx;
+        for (const p of powerups) p.x += dx;
+        for (const e of enemies) {
+          e.x += dx;
+          e.cx += dx;
+        }
+        for (const pt of particles) pt.x += dx;
+      }
+    }
+    if (sizeChanged && loopStarted) render();
   }
 
   // ---------------------------------------------------------------------------
@@ -781,10 +816,11 @@
 
   function initClouds() {
     clouds.length = 0;
+    const span = Math.max(W, gameW);
     for (let i = 0; i < 9; i++) {
       const far = i < 5;
       clouds.push({
-        x: rand(0, W),
+        x: rand(0, span),
         y: rand(30, GROUND_Y - 160),
         w: far ? rand(60, 90) : rand(80, 120),
         h: far ? rand(30, 40) : rand(40, 52),
@@ -946,6 +982,7 @@
     game.overTimer = 0;
     game.overShown = false;
     game.newRecord = false;
+    ghost.x = ghostXFor(gameW);
     ghost.y = H * 0.42;
     ghost.vy = 0;
     ghost.rot = 0;
@@ -1337,21 +1374,27 @@
   // 用實際的場景繪製函式產生縮圖
   function renderSceneThumbs() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    document.querySelectorAll('#scene-picker [data-scene]').forEach((btn) => {
-      const cv = btn.querySelector('canvas');
-      const idx = Number(btn.dataset.scene);
-      cv.width = Math.round(120 * dpr);
-      cv.height = Math.round(90 * dpr);
-      const c = cv.getContext('2d');
-      c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
-      ctx = c;
-      try {
-        drawSceneBackground(idx);
-        drawSceneGround(idx);
-      } finally {
-        ctx = mainCtx;
-      }
-    });
+    const prevViewW = viewW;
+    viewW = W;
+    try {
+      document.querySelectorAll('#scene-picker [data-scene]').forEach((btn) => {
+        const cv = btn.querySelector('canvas');
+        const idx = Number(btn.dataset.scene);
+        cv.width = Math.round(120 * dpr);
+        cv.height = Math.round(90 * dpr);
+        const c = cv.getContext('2d');
+        c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+        ctx = c;
+        try {
+          drawSceneBackground(idx);
+          drawSceneGround(idx);
+        } finally {
+          ctx = mainCtx;
+        }
+      });
+    } finally {
+      viewW = prevViewW;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1650,10 +1693,11 @@
   // 更新
   // ---------------------------------------------------------------------------
   function updateBackground(dt, speed) {
+    const cloudSpan = Math.max(W, gameW);
     for (const c of clouds) {
       c.x -= speed * c.speed * dt;
       if (c.x + c.w < -10) {
-        c.x = W + rand(10, 120);
+        c.x = cloudSpan + rand(10, 120);
         c.y = rand(30, GROUND_Y - 160);
       }
     }
@@ -1677,7 +1721,7 @@
     scene.banner = CONFIG.sceneBanner;
     sfx.scene();
     for (let i = 0; i < 24; i++) {
-      addParticle({ x: rand(0, W), y: rand(0, GROUND_Y), vy: rand(-40, -10), life: rand(0.6, 1.2), size: rand(2, 4), color: '#fff9db' });
+      addParticle({ x: rand(0, gameW), y: rand(0, GROUND_Y), vy: rand(-40, -10), life: rand(0.6, 1.2), size: rand(2, 4), color: '#fff9db' });
     }
   }
 
@@ -1691,7 +1735,7 @@
       const bx = p.x + CONFIG.pipeWidth / 2;
       const nodeTop = p.center - p.gap / 2 - CONFIG.laserNodeR;
       const nodeBottom = p.center + p.gap / 2 + CONFIG.laserNodeR;
-      const onScreen = bx > 0 && bx < W;
+      const onScreen = bx > 0 && bx < gameW;
       if (st === 'on' && p.laserState !== 'on' && onScreen) {
         sfx.laser();
         burst(bx, nodeTop, '#ff6b6b', 6, 120);
@@ -1839,8 +1883,8 @@
 
     const spacing = spacingFor(game.score);
     const last = pipes[pipes.length - 1];
-    if (!last) spawnPipe(W + 120);
-    else if (last.x + spacing <= W + 40) spawnPipe(last.x + spacing);
+    if (!last) spawnPipe(gameW + 120);
+    else if (last.x <= gameW - 60) spawnPipe(last.x + spacing);
 
     updatePickups(dt, speed);
     updateEnemies(dt, speed);
@@ -1954,8 +1998,9 @@
 
   function drawLayer(layer, y, factor) {
     const off = (((scene.scroll * factor) % TILE) + TILE) % TILE;
-    ctx.drawImage(layer.canvas, -off, y, TILE, layer.height);
-    ctx.drawImage(layer.canvas, TILE - off, y, TILE, layer.height);
+    for (let x = -off; x < viewW; x += TILE) {
+      ctx.drawImage(layer.canvas, x, y, TILE, layer.height);
+    }
   }
 
   function paintHills(color, count, minR, maxR, minH, maxH) {
@@ -2279,29 +2324,30 @@
   }
 
   function updateAmbient(dt, speed) {
+    const span = Math.max(W, gameW);
     for (const b of ambient.birds) {
       b.x -= (b.speed + speed * 0.15) * dt;
       if (b.x < -30) {
-        b.x = W + rand(20, 300);
+        b.x = gameW + rand(20, 240);
         b.y = rand(60, 220);
       }
     }
     for (const f of ambient.fireflies) {
       f.x += (f.vx - speed * 0.3) * dt;
       f.y += Math.sin(game.time * 1.5 + f.phase) * 12 * dt + f.vy * dt * 0.2;
-      if (f.x < -10) f.x += W + 20;
-      if (f.x > W + 10) f.x -= W + 20;
+      if (f.x < -10) f.x += span + 20;
+      if (f.x > span + 10) f.x -= span + 20;
       f.y = clamp(f.y, 60, GROUND_Y - 20);
     }
     for (const car of ambient.cars) {
       car.x += (car.speed - speed * 0.2) * dt;
-      if (car.x < -60) car.x = W + 60;
-      if (car.x > W + 60) car.x = -60;
+      if (car.x < -60) car.x = span + 60;
+      if (car.x > span + 60) car.x = -60;
     }
     ambient.meteorTimer -= dt;
     if (ambient.meteorTimer <= 0) {
       ambient.meteorTimer = rand(1.2, 3);
-      ambient.meteors.push({ x: rand(W * 0.3, W + 100), y: rand(-20, 160), vx: -rand(380, 520), vy: rand(160, 240), age: 0, life: rand(0.7, 1.1) });
+      ambient.meteors.push({ x: rand(gameW * 0.3, gameW + 100), y: rand(-20, 160), vx: -rand(380, 520), vy: rand(160, 240), age: 0, life: rand(0.7, 1.1) });
     }
     for (const m of ambient.meteors) {
       m.age += dt;
@@ -2315,14 +2361,16 @@
     const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
     stops.forEach(([p, c]) => g.addColorStop(p, c));
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, GROUND_Y);
+    ctx.fillRect(0, 0, viewW, GROUND_Y);
   }
 
   function twinkle(stars, color, factor) {
+    const span = Math.max(W, viewW);
     ctx.fillStyle = color;
     for (const s of stars) {
+      const x = (((s.x - scene.scroll * factor) % span) + span) % span;
+      if (x > viewW + 4) continue;
       const a = 0.35 + 0.65 * ((Math.sin(game.time * s.speed + s.phase) + 1) / 2);
-      const x = (((s.x - scene.scroll * factor) % W) + W) % W;
       ctx.globalAlpha = a;
       ctx.beginPath();
       ctx.arc(x, s.y, s.r, 0, Math.PI * 2);
@@ -2333,6 +2381,7 @@
 
   function drawClouds() {
     for (const c of clouds) {
+      if (c.x > viewW + 20 || c.x + c.w < -20) continue;
       const s = cloudSprite(c.w, c.h);
       ctx.globalAlpha = c.alpha;
       ctx.drawImage(s.canvas, Math.round(c.x - s.pad), Math.round(c.y - s.pad), s.w, s.h);
@@ -2351,19 +2400,21 @@
 
   function drawVignette(id) {
     const v = layers.vignette && layers.vignette[id];
-    if (v) ctx.drawImage(v, 0, 0, W, GROUND_Y);
+    if (v) ctx.drawImage(v, 0, 0, viewW, GROUND_Y);
   }
 
   function drawDayScene() {
     skyGradient([[0, '#5fb8e6'], [0.6, '#93d3ef'], [1, '#c9ecf7']]);
-    // 太陽：柔光、旋轉的像素光芒與像素圓盤
-    const sun = ctx.createRadialGradient(690, 86, 20, 690, 86, 140);
+    // 太陽：柔光、旋轉的像素光芒與像素圓盤（窄螢幕時自動內縮避免超出右緣）
+    const sunX = viewW >= 520 ? viewW - 110 : Math.round(viewW * 0.76);
+    const sunY = viewW >= 520 ? 86 : 118;
+    const sun = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, 140);
     sun.addColorStop(0, 'rgba(255, 246, 200, 0.75)');
     sun.addColorStop(1, 'rgba(255, 246, 200, 0)');
     ctx.fillStyle = sun;
-    ctx.fillRect(550, 0, 280, 230);
+    ctx.fillRect(sunX - 140, Math.max(0, sunY - 140), 280, 280);
     ctx.save();
-    ctx.translate(690, 86);
+    ctx.translate(sunX, sunY);
     ctx.rotate(Math.floor(game.time * 4) * (Math.PI / 96)); // 以小段落旋轉，帶點像素動畫感
     ctx.fillStyle = 'rgba(255, 244, 179, 0.4)';
     for (let i = 0; i < 12; i++) {
@@ -2373,16 +2424,16 @@
     }
     ctx.restore();
     ctx.fillStyle = '#ffe9a0';
-    pixelDisc(690, 86, 38);
+    pixelDisc(sunX, sunY, 38);
     ctx.fillStyle = '#fff7d1';
-    pixelDisc(684, 80, 28);
+    pixelDisc(sunX - 6, sunY - 6, 28);
     drawLayer(layers.dayMountains, GROUND_Y - 220, 0.04);
     // 地平線霧氣
     const haze = ctx.createLinearGradient(0, GROUND_Y - 200, 0, GROUND_Y - 60);
     haze.addColorStop(0, 'rgba(220, 242, 250, 0)');
     haze.addColorStop(1, 'rgba(220, 242, 250, 0.55)');
     ctx.fillStyle = haze;
-    ctx.fillRect(0, GROUND_Y - 200, W, 140);
+    ctx.fillRect(0, GROUND_Y - 200, viewW, 140);
     drawLayer(layers.dayFar, GROUND_Y - 150, 0.08);
     drawClouds();
     drawLayer(layers.dayNear, GROUND_Y - 100, 0.2);
@@ -2392,6 +2443,7 @@
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
     for (const b of ambient.birds) {
+      if (b.x > viewW + 20) continue;
       const flapY = Math.sin(game.time * 10 + b.phase) * b.size * 0.6;
       ctx.beginPath();
       ctx.moveTo(b.x - b.size, b.y - flapY);
@@ -2406,16 +2458,17 @@
   function drawAurora() {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    const maxX = Math.ceil(viewW / 20) * 20;
     const bands = [['rgba(77, 232, 160, 0.10)', 70, 0], ['rgba(77, 200, 255, 0.08)', 105, 2], ['rgba(170, 120, 255, 0.07)', 140, 4]];
     for (const [color, baseY, ph] of bands) {
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(0, baseY + 60);
-      for (let x = 0; x <= W; x += 20) {
+      for (let x = 0; x <= maxX; x += 20) {
         const y = baseY + Math.sin(x * 0.012 + game.time * 0.5 + ph) * 18 + Math.sin(x * 0.03 - game.time * 0.3) * 8;
         ctx.lineTo(x, y);
       }
-      for (let x = W; x >= 0; x -= 20) {
+      for (let x = maxX; x >= 0; x -= 20) {
         const y = baseY + 50 + Math.sin(x * 0.012 + game.time * 0.5 + ph + 0.6) * 14;
         ctx.lineTo(x, y);
       }
@@ -2430,26 +2483,29 @@
     twinkle(ambient.nightStars, '#fffbe6', 0.02);
     drawAurora();
     // 月亮與脈動光暈
+    const moonX = viewW >= 520 ? viewW - 160 : Math.round(viewW * 0.74);
+    const moonY = viewW >= 520 ? 100 : 124;
     const glow = 70 + Math.sin(game.time * 1.2) * 6;
-    const g = ctx.createRadialGradient(640, 100, 30, 640, 100, glow);
+    const g = ctx.createRadialGradient(moonX, moonY, 30, moonX, moonY, glow);
     g.addColorStop(0, 'rgba(255, 249, 219, 0.45)');
     g.addColorStop(1, 'rgba(255, 249, 219, 0)');
     ctx.fillStyle = g;
-    ctx.fillRect(640 - glow, 100 - glow, glow * 2, glow * 2);
+    ctx.fillRect(moonX - glow, moonY - glow, glow * 2, glow * 2);
     ctx.fillStyle = '#fbf6dc';
-    pixelDisc(640, 100, 34);
+    pixelDisc(moonX, moonY, 34);
     ctx.fillStyle = '#e4d9a8';
-    for (const [dx, dy, r] of [[-10, -8, 8], [9, 6, 6], [-4, 14, 4], [12, -12, 4]]) pixelDisc(640 + dx, 100 + dy, r, 2);
+    for (const [dx, dy, r] of [[-10, -8, 8], [9, 6, 6], [-4, 14, 4], [12, -12, 4]]) pixelDisc(moonX + dx, moonY + dy, r, 2);
     drawLayer(layers.nightMountains, GROUND_Y - 260, 0.05);
     drawLayer(layers.nightFar, GROUND_Y - 240, 0.1);
     const mist = ctx.createLinearGradient(0, GROUND_Y - 160, 0, GROUND_Y);
     mist.addColorStop(0, 'rgba(120, 160, 210, 0)');
     mist.addColorStop(1, 'rgba(120, 160, 210, 0.25)');
     ctx.fillStyle = mist;
-    ctx.fillRect(0, GROUND_Y - 160, W, 160);
+    ctx.fillRect(0, GROUND_Y - 160, viewW, 160);
     drawLayer(layers.nightNear, GROUND_Y - 180, 0.25);
     // 螢火蟲
     for (const f of ambient.fireflies) {
+      if (f.x > viewW + 12) continue;
       const a = (Math.sin(game.time * 3 + f.phase) + 1) / 2;
       if (a < 0.15) continue;
       const fg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 10);
@@ -2468,9 +2524,11 @@
     skyGradient([[0, '#0b0424'], [0.5, '#341058'], [1, '#ff5fa2']]);
     twinkle(ambient.nightStars, 'rgba(255, 220, 255, 0.8)', 0.02);
     // 探照燈光束
+    const slLeft = viewW >= 520 ? 180 : Math.round(viewW * 0.24);
+    const slRight = viewW >= 520 ? viewW - 180 : Math.round(viewW * 0.76);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (const [bx, ph, color] of [[180, 0, 'rgba(77, 232, 255, 0.07)'], [620, 2.2, 'rgba(255, 94, 200, 0.07)']]) {
+    for (const [bx, ph, color] of [[slLeft, 0, 'rgba(77, 232, 255, 0.07)'], [slRight, 2.2, 'rgba(255, 94, 200, 0.07)']]) {
       const a = Math.sin(game.time * 0.45 + ph) * 0.45;
       ctx.save();
       ctx.translate(bx, GROUND_Y - 120);
@@ -2487,11 +2545,12 @@
     }
     ctx.restore();
     const sr = citySun.r;
-    ctx.drawImage(citySun.canvas, W / 2 - sr, GROUND_Y - 260, sr * 2, sr * 2);
+    ctx.drawImage(citySun.canvas, viewW / 2 - sr, GROUND_Y - 260, sr * 2, sr * 2);
     drawLayer(layers.cityHaze, GROUND_Y - 360, 0.04);
     drawLayer(layers.cityFar, GROUND_Y - 320, 0.1);
     // 飛行車光軌
     for (const car of ambient.cars) {
+      if (car.x > viewW + 60 || car.x < -60) continue;
       const dir = Math.sign(car.speed);
       const tail = ctx.createLinearGradient(car.x, 0, car.x - dir * 50, 0);
       tail.addColorStop(0, car.color);
@@ -2506,9 +2565,9 @@
     const off = (((scene.scroll * 0.3) % TILE) + TILE) % TILE;
     const baseY = GROUND_Y - 240;
     for (const b of cityBuildings) {
-      for (const shift of [0, TILE]) {
+      for (let shift = 0; shift - off < viewW; shift += TILE) {
         const x = b.x - off + shift;
-        if (x > W || x + b.w < 0) continue;
+        if (x > viewW || x + b.w < 0) continue;
         if (b.sign) {
           const flicker = Math.sin(game.time * 9 + b.blink) > -0.85 && Math.sin(game.time * 23 + b.blink * 2) > -0.95;
           ctx.save();
@@ -2534,16 +2593,17 @@
     ctx.lineWidth = 1;
     const gy = GROUND_Y - 34;
     const shift = (scene.scroll * 0.6) % 40;
+    const halfCols = Math.max(12, Math.ceil(viewW / 40) + 4);
     ctx.beginPath();
-    for (let i = -12; i <= 12; i++) {
-      const bx = W / 2 + i * 40 - shift;
-      ctx.moveTo(W / 2 + (bx - W / 2) * 0.2, gy);
+    for (let i = -halfCols; i <= halfCols; i++) {
+      const bx = viewW / 2 + i * 40 - shift;
+      ctx.moveTo(viewW / 2 + (bx - viewW / 2) * 0.2, gy);
       ctx.lineTo(bx, GROUND_Y);
     }
     for (const t of [0, 0.25, 0.55, 1]) {
       const y = gy + (GROUND_Y - gy) * t;
       ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
+      ctx.lineTo(viewW, y);
     }
     ctx.stroke();
     ctx.restore();
@@ -2576,7 +2636,7 @@
     skyGradient([[0, '#04010d'], [0.6, '#0f0828'], [1, '#1d0d45']]);
     // 遠方螺旋星系（極慢的視差與自轉感）
     const gal = layers.galaxy;
-    const gx = W + 140 - ((scene.scroll * 0.015 + 520) % (W + 280));
+    const gx = viewW + 140 - ((scene.scroll * 0.015 + 520) % (viewW + 280));
     ctx.save();
     ctx.globalAlpha = 0.85;
     ctx.translate(gx, 250);
@@ -2586,7 +2646,7 @@
     drawLayer(layers.spaceFar, 0, 0.03);
     drawLayer(layers.spaceNear, 0, 0.1);
     twinkle(ambient.spaceStars, '#ffffff', 0.1);
-    const px = W + 160 - ((scene.scroll * 0.05 + 300) % (W + 320));
+    const px = viewW + 160 - ((scene.scroll * 0.05 + 300) % (viewW + 320));
     // 行星大氣光暈
     const atm = ctx.createRadialGradient(px, 150, 40, px, 150, 90);
     atm.addColorStop(0, 'rgba(255, 170, 120, 0.35)');
@@ -2594,7 +2654,7 @@
     ctx.fillStyle = atm;
     ctx.fillRect(px - 90, 60, 180, 180);
     drawRingedPlanet(px, 150, 44, -0.25 + Math.sin(game.time * 0.4) * 0.06);
-    const mx = W + 60 - ((scene.scroll * 0.09 + 650) % (W + 120));
+    const mx = viewW + 60 - ((scene.scroll * 0.09 + 650) % (viewW + 120));
     const mg = ctx.createRadialGradient(mx - 6, 374, 2, mx, 380, 20);
     mg.addColorStop(0, '#96f2d7');
     mg.addColorStop(1, '#1c7ed6');
@@ -2639,21 +2699,21 @@
     const id = SCENES[idx].id;
     const s = GROUND_STYLES[id];
     ctx.fillStyle = s.base;
-    ctx.fillRect(0, GROUND_Y, W, GROUND_H);
+    ctx.fillRect(0, GROUND_Y, viewW, GROUND_H);
     // 像素磚紋：每 8px 一格，隨地面捲動
     const tileOff = Math.floor(game.groundOffset / 4) * 4;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-    for (let x = -tileOff; x < W; x += 16) {
+    for (let x = -tileOff; x < viewW; x += 16) {
       ctx.fillRect(x, GROUND_Y + 12, 8, 4);
       ctx.fillRect(x + 8, GROUND_Y + 20, 8, 4);
     }
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-    ctx.fillRect(0, GROUND_Y + 5, W, 3);
+    ctx.fillRect(0, GROUND_Y + 5, viewW, 3);
     if (id === 'space') {
       // 月面坑洞
       ctx.fillStyle = s.stripe;
       const off = scene.scroll % 160;
-      for (let x = -off; x < W + 160; x += 160) {
+      for (let x = -off; x < viewW + 160; x += 160) {
         ctx.beginPath();
         ctx.ellipse(x + 30, GROUND_Y + 16, 18, 5, 0, 0, Math.PI * 2);
         ctx.ellipse(x + 105, GROUND_Y + 11, 10, 3, 0, 0, Math.PI * 2);
@@ -2661,7 +2721,7 @@
       }
     } else {
       ctx.fillStyle = s.stripe;
-      for (let x = -game.groundOffset; x < W; x += 40) {
+      for (let x = -game.groundOffset; x < viewW; x += 40) {
         ctx.beginPath();
         ctx.moveTo(x, GROUND_Y + GROUND_H);
         ctx.lineTo(x + 20, GROUND_Y + 6);
@@ -2675,14 +2735,14 @@
       ctx.save();
       ctx.shadowColor = s.top;
       ctx.shadowBlur = 10;
-      ctx.fillRect(0, GROUND_Y, W, 3);
+      ctx.fillRect(0, GROUND_Y, viewW, 3);
       ctx.fillStyle = '#ff4fd8';
-      ctx.fillRect(0, GROUND_Y + GROUND_H - 4, W, 2);
+      ctx.fillRect(0, GROUND_Y + GROUND_H - 4, viewW, 2);
       ctx.restore();
     } else {
-      ctx.fillRect(0, GROUND_Y, W, 5);
+      ctx.fillRect(0, GROUND_Y, viewW, 5);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-      for (let x = -tileOff; x < W; x += 12) ctx.fillRect(x, GROUND_Y, 4, 2);
+      for (let x = -tileOff; x < viewW; x += 12) ctx.fillRect(x, GROUND_Y, 4, 2);
     }
   }
 
@@ -2694,7 +2754,7 @@
     }
     fn(scene.prev);
     ctx = fadeCtx;
-    ctx.clearRect(0, 0, W, H);
+    ctx.clearRect(0, 0, viewW, H);
     fn(scene.cur);
     ctx = mainCtx;
     ctx.save();
@@ -3355,11 +3415,11 @@
   function drawSlowOverlay() {
     const k = (1 - game.worldScale) / (1 - CONFIG.slowFactor);
     if (k <= 0.01) return;
-    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.85);
+    const g = ctx.createRadialGradient(viewW / 2, H / 2, H * 0.3, viewW / 2, H / 2, Math.max(viewW, H) * 0.85);
     g.addColorStop(0, 'rgba(121, 80, 242, 0)');
     g.addColorStop(1, `rgba(121, 80, 242, ${0.28 * k})`);
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, viewW, H);
   }
 
   const FONT_ARCADE = '"FK Arcade", "FK Cubic", monospace';
@@ -3453,7 +3513,7 @@
     const pop = 1 + 0.28 * Math.sin(hudFx.scorePop * Math.PI) * (hudFx.scorePop > 0 ? 1 : 0);
     const scoreText = String(game.score);
     ctx.save();
-    ctx.translate(W / 2, 54);
+    ctx.translate(viewW / 2, 54);
     ctx.scale(pop, pop);
     ctx.font = `400 40px ${FONT_ARCADE}`;
     ctx.textAlign = 'center';
@@ -3469,7 +3529,7 @@
     ctx.fillText(scoreText, 0, 0);
     ctx.restore();
     if (effects.double > 0) {
-      const bx = W / 2 + 22 + scoreText.length * 20;
+      const bx = Math.min(viewW - 54, viewW / 2 + 22 + scoreText.length * 20);
       const glow = 0.6 + 0.4 * Math.sin(game.time * 8);
       hudPanel(bx - 4, 36, 46, 26, `rgba(255, 204, 51, ${glow})`, 'rgba(60, 40, 0, 0.75)');
       hudText('×2', bx + 19, 50, 14, 'center', '#ffcc33', FONT_ARCADE);
@@ -3482,11 +3542,11 @@
       const flash = urgent && Math.floor(game.time * 4) % 2 === 0;
       const color = urgent ? '#ff5a6e' : '#4de8ff';
       const pw = 190;
-      const px = W / 2 - pw / 2;
+      const px = viewW / 2 - pw / 2;
       hudPanel(px, 88, pw, 42, flash ? 'rgba(255, 90, 110, 1)' : 'rgba(76, 85, 179, 0.9)');
       const tScale = urgent ? 1 + 0.1 * Math.max(0, Math.sin((game.timeLeft % 1) * Math.PI)) : 1;
       ctx.save();
-      ctx.translate(W / 2, 103);
+      ctx.translate(viewW / 2, 103);
       ctx.scale(tScale, tScale);
       hudText(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 0, 0, 15, 'center', urgent ? '#ff8a98' : '#ffffff', FONT_ARCADE);
       ctx.restore();
@@ -3504,8 +3564,8 @@
     ctx.restore();
     hudText(coinText, 48, 32, 15, 'left', '#ffcc33', FONT_ARCADE);
 
-    // 目前道具：圖示 + 名稱 + 分段剩餘時間
-    let y = 62;
+    // 目前道具：圖示 + 名稱 + 分段剩餘時間（窄螢幕限時模式下移到倒數面板下方避免重疊）
+    let y = game.mode === 'timed' && viewW < 480 ? 136 : 62;
     for (const type of POWERUP_TYPES) {
       const def = POWERUPS[type];
       const active = type === 'shield' ? effects.shield : effects[type] > 0;
@@ -3535,15 +3595,17 @@
     const s = SCENES[scene.cur];
     const y = H * 0.3 - (1 - a) * 12;
     const wScale = 0.6 + 0.4 * Math.min(1, (total - scene.banner) / 0.25); // 由窄展開
+    const maxBw = Math.min(360, viewW - 28);
+    const bw = maxBw * wScale;
+    const titleSize = maxBw < 320 ? Math.max(22, Math.round(30 * (maxBw / 360))) : 30;
     ctx.save();
     ctx.globalAlpha = a;
-    const bw = 360 * wScale;
-    hudPanel(W / 2 - bw / 2, y - 46, bw, 92, 'rgba(77, 232, 255, 0.9)', 'rgba(8, 10, 28, 0.78)');
+    hudPanel(viewW / 2 - bw / 2, y - 46, bw, 92, 'rgba(77, 232, 255, 0.9)', 'rgba(8, 10, 28, 0.78)');
     ctx.fillStyle = 'rgba(255, 94, 200, 0.85)';
-    ctx.fillRect(W / 2 - bw / 2 + 6, y - 40, bw - 12, 3);
-    hudText('STAGE', W / 2, y - 22, 11, 'center', '#4de8ff', FONT_ARCADE);
-    hudText(`${s.icon} ${s.name}`, W / 2, y + 6, 30, 'center', '#fff9db');
-    hudText('進入新場景！', W / 2, y + 32, 14, 'center', '#a3abdf');
+    ctx.fillRect(viewW / 2 - bw / 2 + 6, y - 40, bw - 12, 3);
+    hudText('STAGE', viewW / 2, y - 22, 11, 'center', '#4de8ff', FONT_ARCADE);
+    hudText(`${s.icon} ${s.name}`, viewW / 2, y + 6, titleSize, 'center', '#fff9db');
+    hudText('進入新場景！', viewW / 2, y + 32, 14, 'center', '#a3abdf');
     ctx.restore();
   }
 
@@ -3727,6 +3789,10 @@
   });
   window.addEventListener('blur', pauseGame);
   window.addEventListener('resize', resizeCanvas);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeCanvas);
+  if (typeof ResizeObserver === 'function' && canvas.parentElement) {
+    new ResizeObserver(() => resizeCanvas()).observe(canvas.parentElement);
+  }
 
   // ---------------------------------------------------------------------------
   // 啟動
