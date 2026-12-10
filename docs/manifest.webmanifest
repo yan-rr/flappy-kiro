@@ -1,0 +1,17 @@
+{
+  "name": "Flappy Kiro – Ultimate Edition",
+  "short_name": "Flappy Kiro",
+  "description": "帶著小幽靈穿越水管、收集金幣與道具的瀏覽器飛行遊戲。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#2c3e50",
+  "theme_color": "#34495e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

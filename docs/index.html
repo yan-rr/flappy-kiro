@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#34495e">
+  <!-- 內容安全政策（CSP）：只允許同源的腳本、樣式、字型與音效；網路連線只允許本站與 Supabase。
+       connect-src 的網址必須與 cloud-config.js 的 supabaseUrl 相同；更換 Supabase 專案時要一起修改。
+       meta 版 CSP 無法設定 frame-ancestors（防嵌入），需要時請由主機的 HTTP 標頭提供。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://kaascgnlhgkjoovujqvh.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Flappy Kiro</title>
+  <link rel="icon" href="assets/ghosty.png">
+  <!-- 像素字型（已子集化，合計約 48 KB） -->
+  <link rel="preload" href="assets/fonts/cubic-11-subset.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/press-start-2p-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/noto-sans-tc-subset.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game-wrap">
+    <div id="stage">
+      <canvas id="game" aria-label="Flappy Kiro 遊戲畫面"></canvas>
+
+      <button type="button" id="pause-btn" class="icon-btn hidden" aria-label="暫停">
+        <span></span><span></span>
+      </button>
+    </div>
+
+    <footer id="score-bar">
+      分數：<span id="score">0</span>
+      <span class="sep">|</span>
+      <span id="high-label">最高</span>：<span id="high">0</span>
+      <span class="sep">|</span>
+      <span class="coin-icon"></span><span id="total-coins">0</span>
+      <span id="mode-tag" class="mode-tag">普通·中等</span>
+    </footer>
+  </main>
+
+  <!-- 主選單 -->
+  <section id="start-screen" class="overlay">
+    <div class="card menu-card">
+      <button type="button" id="account-chip" class="account-chip hidden" data-action="account" aria-label="會員中心">
+        <span class="chip-avatar" aria-hidden="true">👤</span>
+        <span id="account-chip-name">訪客</span>
+        <span id="account-chip-status" class="chip-status" aria-hidden="true"></span>
+      </button>
+      <div class="menu-brand">
+      <canvas id="title-ghost" class="title-ghost" width="72" height="64" aria-hidden="true"></canvas>
+      <h1 class="title">Flappy Kiro</h1>
+      <p class="subtitle">帶著小幽靈穿越水管吧！</p>
+      <div class="pill-row">
+        <span class="pill"><span id="start-high-label">普通最高分</span> <strong id="start-high">0</strong></span>
+        <span class="pill"><span class="coin-icon"></span> <strong id="start-coins">0</strong></span>
+        <span class="pill">難度 <strong id="start-diff">中等</strong></span>
+      </div>
+      <button type="button" id="menu-level" class="lv-card menu-lv" data-action="quests" aria-label="等級與任務"></button>
+
+      </div>
+      <div class="menu-main">
+      <div class="field-label">遊戲模式</div>
+      <div class="seg" id="mode-picker">
+        <button type="button" data-mode="normal">♾️ 普通模式</button>
+        <button type="button" data-mode="timed">⏱ 限時 60 秒</button>
+      </div>
+
+      <div class="field-label">起始場景 <small>每 15 分自動切換下一個</small></div>
+      <div class="scene-picker" id="scene-picker">
+        <button type="button" data-scene="0"><canvas aria-hidden="true"></canvas><span>白天草原</span></button>
+        <button type="button" data-scene="1"><canvas aria-hidden="true"></canvas><span>夜晚森林</span></button>
+        <button type="button" data-scene="2"><canvas aria-hidden="true"></canvas><span>科技城市</span></button>
+        <button type="button" data-scene="3"><canvas aria-hidden="true"></canvas><span>太空世界</span></button>
+      </div>
+
+      <button type="button" class="btn primary big" data-action="start">開始遊戲</button>
+      <div class="menu-grid">
+        <button type="button" class="btn tile" data-action="shop"><span class="tile-icon">👻</span>角色・商店</button>
+        <button type="button" class="btn tile quest-tile" data-action="quests"><span class="tile-icon">🎯</span>任務 <span id="quest-dot" class="dot hidden">0</span></button>
+        <button type="button" class="btn tile" data-action="achievements"><span class="tile-icon">🏆</span>成就 <span id="menu-ach-count" class="mini">0/9</span></button>
+        <button type="button" class="btn tile" data-action="records"><span class="tile-icon">📊</span>紀錄</button>
+        <button type="button" class="btn tile" data-action="settings"><span class="tile-icon">⚙️</span>設定</button>
+      </div>
+
+      <details class="help">
+        <summary>操作說明</summary>
+        <ul>
+          <li><kbd>空白鍵</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> / 點擊 / 觸控：跳躍</li>
+          <li><kbd>P</kbd> / <kbd>Esc</kbd>：暫停</li>
+          <li class="powerup-legend">
+            <span class="pu pu-shield">盾</span>護盾
+            <span class="pu pu-magnet">磁</span>磁鐵 8s
+            <span class="pu pu-slow">慢</span>減速 5s
+            <span class="pu pu-double">×2</span>雙倍 10s
+          </li>
+          <li class="obstacle-legend">
+            小心：<span class="ob ob-moving"></span>移動管道
+            <span class="ob ob-spike"></span>尖刺
+            <span class="ob ob-laser"></span>雷射
+            <span class="ob ob-enemy"></span>小怪
+          </li>
+        </ul>
+      </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- 暫停畫面 -->
+  <section id="pause-screen" class="overlay hidden">
+    <div class="card">
+      <h2 class="screen-title">⏸ 已暫停</h2>
+      <button type="button" class="btn primary" data-action="resume">繼續遊戲</button>
+      <button type="button" class="btn" data-action="restart">重新開始</button>
+      <button type="button" class="btn ghost-btn" data-action="menu">返回主選單</button>
+    </div>
+  </section>
+
+  <!-- 遊戲結束 / 時間到 -->
+  <section id="over-screen" class="overlay hidden">
+    <div class="card">
+      <h2 class="screen-title" id="over-title">遊戲結束</h2>
+      <p class="subtitle" id="over-meta"></p>
+      <div id="new-record" class="badge hidden">新紀錄！</div>
+      <div class="result">
+        <div><span>本次分數</span><strong id="final-score">0</strong></div>
+        <div><span id="final-high-label">最高紀錄</span><strong id="final-high">0</strong></div>
+        <div class="coins"><span>本次金幣</span><strong id="final-coins">+0</strong></div>
+      </div>
+      <button type="button" class="btn primary" data-action="restart">重新挑戰</button>
+      <button type="button" class="btn ghost-btn" data-action="menu">返回主選單</button>
+    </div>
+  </section>
+
+  <!-- 角色選擇・商店 -->
+  <section id="shop-screen" class="overlay hidden">
+    <div class="card wide">
+      <h2 class="screen-title">👻 角色選擇・商店</h2>
+      <p class="subtitle">用金幣解鎖新角色，已擁有的角色可隨時切換</p>
+      <div class="pill-row">
+        <span class="pill"><span class="coin-icon"></span> <strong id="shop-coins">0</strong></span>
+      </div>
+      <div id="shop-grid" class="shop-grid"></div>
+      <button type="button" class="btn ghost-btn" data-action="back">返回主選單</button>
+    </div>
+  </section>
+
+  <!-- 成就 -->
+  <section id="achieve-screen" class="overlay hidden">
+    <div class="card wide">
+      <h2 class="screen-title">🏆 成就</h2>
+      <p class="subtitle">已解鎖 <strong id="achieve-count">0 / 9</strong>，達成即可獲得金幣獎勵</p>
+      <div id="achieve-list" class="ach-list"></div>
+      <button type="button" class="btn ghost-btn" data-action="back">返回主選單</button>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="settings-screen" class="overlay hidden">
+    <div class="card">
+      <h2 class="screen-title">⚙️ 遊戲設定</h2>
+      <div class="panel">
+        <label class="set-row">
+          <span>🎵 背景音樂</span>
+          <input type="checkbox" id="set-music" class="switch">
+        </label>
+        <label class="set-row">
+          <span>🔊 遊戲音效</span>
+          <input type="checkbox" id="set-sfx" class="switch">
+        </label>
+        <div class="set-row">
+          <label for="set-volume">🎚️ 音量</label>
+          <input type="range" id="set-volume" min="0" max="100" step="5">
+          <output id="volume-label" for="set-volume">70%</output>
+        </div>
+      </div>
+      <div class="field-label">難度 <small>下一場遊戲開始時套用</small></div>
+      <div class="seg" id="diff-picker">
+        <button type="button" data-diff="easy">簡單</button>
+        <button type="button" data-diff="normal">中等</button>
+        <button type="button" data-diff="hard">困難</button>
+      </div>
+      <p class="hint" id="diff-desc"></p>
+      <button type="button" class="btn ghost-btn" data-action="back">返回主選單</button>
+    </div>
+  </section>
+
+  <!-- 任務與成長（內容由 progress.js 繪製） -->
+  <section id="quests-screen" class="overlay hidden">
+    <div class="card wide">
+      <h2 class="screen-title">🎯 任務・成長</h2>
+      <p id="q-msg" class="acc-msg hidden" role="status"></p>
+      <p id="q-note" class="hint hidden"></p>
+      <div id="q-level" class="lv-card"></div>
+
+      <div class="field-label">每日登入獎勵 <small id="q-login-note"></small></div>
+      <div id="q-login" class="login-days"></div>
+      <button type="button" id="q-login-btn" class="btn primary" data-claim="login">領取今日登入獎勵</button>
+
+      <div class="field-label">每日任務 <small id="q-daily-reset"></small></div>
+      <ul id="q-daily" class="quest-list"></ul>
+
+      <div class="field-label">每週任務 <small id="q-weekly-reset"></small></div>
+      <ul id="q-weekly" class="quest-list"></ul>
+
+      <div class="field-label">稱號 <small>點擊配戴，等級提升後解鎖更多</small></div>
+      <div id="q-titles" class="chip-grid"></div>
+      <div class="field-label">徽章 <small>再點一次可取消配戴</small></div>
+      <div id="q-badges" class="chip-grid"></div>
+
+      <div class="field-label">等級獎勵 <small>稱號、徽章與角色造型</small></div>
+      <ol id="q-roadmap" class="roadmap"></ol>
+
+      <div class="field-label">領取紀錄</div>
+      <ol id="q-history" class="rec-top"></ol>
+
+      <button type="button" class="btn ghost-btn" data-action="back">返回主選單</button>
+    </div>
+  </section>
+
+  <!-- 個人紀錄與統計 -->
+  <section id="records-screen" class="overlay hidden">
+    <div class="card wide">
+      <h2 class="screen-title">📊 個人紀錄</h2>
+      <p class="subtitle">每種模式與難度各自保存最高分與前 5 名成績</p>
+
+      <div class="rec-filters">
+        <div class="seg" id="rec-mode">
+          <button type="button" data-rec-mode="normal">普通模式</button>
+          <button type="button" data-rec-mode="timed">限時 60 秒</button>
+        </div>
+        <div class="seg" id="rec-diff">
+          <button type="button" data-rec-diff="easy">簡單</button>
+          <button type="button" data-rec-diff="normal">中等</button>
+          <button type="button" data-rec-diff="hard">困難</button>
+        </div>
+      </div>
+
+      <div class="rec-hero">
+        <div class="rec-hero-main">
+          <span id="rec-combo">普通模式 · 中等</span>
+          <strong id="rec-best">0</strong>
+          <span>最高分</span>
+        </div>
+        <div class="rec-hero-side">
+          <div><span>遊玩場次</span><b id="rec-plays">0</b></div>
+          <div><span>單場最多金幣</span><b id="rec-coins">0</b></div>
+          <div><span>單場最長存活</span><b id="rec-time">0 秒</b></div>
+        </div>
+      </div>
+
+      <div class="field-label">歷史最佳成績</div>
+      <ol id="rec-top" class="rec-top"></ol>
+
+      <div class="field-label">六組最高分總覽 <small>點擊可切換</small></div>
+      <div id="rec-grid" class="rec-grid">
+        <span></span><span class="rec-head">簡單</span><span class="rec-head">中等</span><span class="rec-head">困難</span>
+        <span class="rec-head">普通</span>
+        <button type="button" data-cell="normal:easy"><b>0</b></button>
+        <button type="button" data-cell="normal:normal"><b>0</b></button>
+        <button type="button" data-cell="normal:hard"><b>0</b></button>
+        <span class="rec-head">限時</span>
+        <button type="button" data-cell="timed:easy"><b>0</b></button>
+        <button type="button" data-cell="timed:normal"><b>0</b></button>
+        <button type="button" data-cell="timed:hard"><b>0</b></button>
+      </div>
+
+      <div class="field-label">遊戲統計</div>
+      <div id="stat-list" class="stat-list"></div>
+
+      <button type="button" class="btn ghost-btn" data-action="back">返回主選單</button>
+    </div>
+  </section>
+
+  <!-- 會員中心（內容由 cloud.js 控制；未設定雲端時只顯示說明） -->
+  <section id="account-screen" class="overlay hidden">
+    <div class="card">
+      <h2 class="screen-title">👤 會員中心</h2>
+      <p id="acc-msg" class="acc-msg hidden" role="alert"></p>
+
+      <div class="acc-view" data-view="disabled">
+        <p class="subtitle" id="acc-disabled-text">雲端功能尚未設定，目前以訪客模式遊玩，進度只會保存在這台裝置。</p>
+      </div>
+
+      <div class="acc-view hidden" data-view="loading">
+        <div class="acc-spinner" aria-hidden="true"></div>
+        <p class="subtitle" id="acc-loading-text">連線中…</p>
+      </div>
+
+      <form class="acc-view acc-form hidden" data-view="login" id="acc-login" novalidate>
+        <p class="subtitle">登入後，金幣、角色、成就、設定與紀錄會同步到雲端，換裝置也能繼續玩。</p>
+        <label class="acc-field"><span>Email</span>
+          <input type="email" name="email" autocomplete="email" inputmode="email" required maxlength="254"></label>
+        <label class="acc-field"><span>密碼</span>
+          <input type="password" name="password" autocomplete="current-password" required maxlength="72"></label>
+        <button type="submit" class="btn primary">登入</button>
+        <button type="button" class="btn ghost-btn hidden" data-acc="resend">重新寄送驗證信</button>
+        <div class="acc-links">
+          <button type="button" class="link-btn" data-acc-view="forgot">忘記密碼？</button>
+          <button type="button" class="link-btn" data-acc-view="signup">還沒有帳號？註冊</button>
+        </div>
+      </form>
+
+      <form class="acc-view acc-form hidden" data-view="signup" id="acc-signup" novalidate>
+        <p class="subtitle">註冊後會寄出驗證信，點擊信中的連結即可完成註冊。</p>
+        <label class="acc-field"><span>玩家名稱 <small>2–20 個字</small></span>
+          <input type="text" name="name" autocomplete="nickname" required minlength="2" maxlength="20"></label>
+        <label class="acc-field"><span>Email</span>
+          <input type="email" name="email" autocomplete="email" inputmode="email" required maxlength="254"></label>
+        <label class="acc-field"><span>密碼 <small>至少 8 個字元</small></span>
+          <input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+        <label class="acc-field"><span>確認密碼</span>
+          <input type="password" name="confirm" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+        <button type="submit" class="btn primary">註冊</button>
+        <div class="acc-links">
+          <button type="button" class="link-btn" data-acc-view="login">已經有帳號？登入</button>
+        </div>
+      </form>
+
+      <form class="acc-view acc-form hidden" data-view="forgot" id="acc-forgot" novalidate>
+        <p class="subtitle">輸入註冊時的 Email，我們會寄出重設密碼的連結。</p>
+        <label class="acc-field"><span>Email</span>
+          <input type="email" name="email" autocomplete="email" inputmode="email" required maxlength="254"></label>
+        <button type="submit" class="btn primary">寄送重設連結</button>
+        <div class="acc-links">
+          <button type="button" class="link-btn" data-acc-view="login">返回登入</button>
+        </div>
+      </form>
+
+      <div class="acc-view hidden" data-view="sent">
+        <div class="acc-big-icon" aria-hidden="true">📧</div>
+        <p class="subtitle" id="acc-sent-text"></p>
+        <button type="button" class="btn" data-acc-view="login">返回登入</button>
+      </div>
+
+      <form class="acc-view acc-form hidden" data-view="reset" id="acc-reset" novalidate>
+        <p class="subtitle">請設定新的密碼。</p>
+        <label class="acc-field"><span>新密碼 <small>至少 8 個字元</small></span>
+          <input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+        <label class="acc-field"><span>確認新密碼</span>
+          <input type="password" name="confirm" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+        <button type="submit" class="btn primary">更新密碼</button>
+      </form>
+
+      <div class="acc-view hidden" data-view="choice">
+        <p class="subtitle">這台裝置上有訪客進度，你的帳號也已經有雲端進度。要怎麼處理？</p>
+        <div class="acc-compare">
+          <div><h3>這台裝置（訪客）</h3><dl id="acc-cmp-guest"></dl></div>
+          <div><h3>雲端帳號</h3><dl id="acc-cmp-cloud"></dl></div>
+        </div>
+        <button type="button" class="btn primary" data-acc="merge">合併到帳號</button>
+        <p class="hint">金幣、遊玩場次等累積數字相加，角色與成就合併，最高分取較高者。</p>
+        <button type="button" class="btn" data-acc="separate">只使用雲端進度</button>
+        <p class="hint">訪客進度保留在這台裝置，登出後可以繼續以訪客身分遊玩。</p>
+      </div>
+
+      <div class="acc-view hidden" data-view="profile">
+        <div class="acc-profile-head">
+          <div class="acc-avatar" aria-hidden="true">👻</div>
+          <div class="acc-id">
+            <div id="acc-name" class="acc-name"></div>
+            <div id="acc-email" class="acc-email"></div>
+            <div id="acc-since" class="acc-email"></div>
+          </div>
+        </div>
+        <form id="acc-rename" class="acc-inline" novalidate>
+          <input type="text" name="name" maxlength="20" minlength="2" autocomplete="nickname" placeholder="新的玩家名稱" aria-label="新的玩家名稱">
+          <button type="submit" class="btn small">更改名稱</button>
+        </form>
+        <div class="panel acc-sync">
+          <div class="acc-sync-row">
+            <span id="acc-sync-dot" class="chip-status" aria-hidden="true"></span>
+            <span id="acc-sync-text">尚未同步</span>
+          </div>
+          <button type="button" class="btn small" data-acc="sync">立即同步</button>
+        </div>
+        <div class="field-label">等級與成長</div>
+        <div id="acc-growth" class="lv-card"></div>
+        <button type="button" class="btn small ghost-btn acc-quest-btn" data-action="quests">🎯 前往任務與每日獎勵</button>
+        <div class="field-label">任務紀錄 <small>最近 10 筆領取</small></div>
+        <ol id="acc-claims" class="rec-top"></ol>
+        <div class="field-label">雲端遊戲紀錄 <small>每頁 10 筆，雲端保留最近 500 場</small></div>
+        <p id="acc-queue" class="hint hidden"></p>
+        <ol id="acc-history" class="rec-top"></ol>
+        <div class="acc-pager">
+          <button type="button" class="btn small ghost-btn" data-acc="prev">上一頁</button>
+          <span id="acc-page"></span>
+          <button type="button" class="btn small ghost-btn" data-acc="next">下一頁</button>
+        </div>
+        <button type="button" class="btn ghost-btn" data-acc="logout">登出</button>
+      </div>
+
+      <button type="button" class="btn ghost-btn" data-action="back">返回主選單</button>
+    </div>
+  </section>
+
+  <div id="toast-area" aria-live="polite"></div>
+
+  <script src="game.js"></script>
+  <!-- 會員與雲端同步（選用）。cloud-config.js 未設定時只以訪客模式運作；Supabase SDK 只在需要時才載入 -->
+  <script src="cloud-config.js"></script>
+  <script src="cloud.js"></script>
+  <!-- 玩家成長系統：任務、每日登入獎勵、等級（訪客存在本機；會員由伺服器判斷） -->
+  <script src="progress.js"></script>
+</body>
+</html>
