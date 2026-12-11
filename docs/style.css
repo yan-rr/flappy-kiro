@@ -685,27 +685,55 @@ body::before {
   transform: translateY(1px);
 }
 
-/* 場景選擇 */
+/* 場景選擇（共 10 種：寬螢幕 5×2 格線，手機改為單列橫向滑動，不擠壓開始按鈕） */
 .scene-picker {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
   margin-bottom: 4px;
 }
 
 .scene-picker button {
   position: relative;
-  padding: 4px 4px 7px;
+  min-width: 0;
+  padding: 4px 3px 6px;
   border: none;
   background: rgba(8, 10, 28, 0.55);
   color: var(--muted);
   font-family: var(--font-ui);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: inset 0 0 0 2px var(--line);
   transition: transform 0.18s var(--ease-pop), box-shadow 0.15s, color 0.15s;
   touch-action: manipulation;
+}
+
+.scene-picker button span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 560px) {
+  .scene-picker {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 21px) / 3.45);
+    gap: 7px;
+    padding: 6px 2px 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+
+  .scene-picker button {
+    scroll-snap-align: center;
+    touch-action: pan-x manipulation;
+  }
 }
 
 .scene-picker button canvas {
@@ -806,6 +834,11 @@ kbd {
 .pu-magnet { background: #f03e3e; }
 .pu-slow { background: #7950f2; }
 .pu-double { background: #f59f00; }
+.pu-dash { background: #0ca678; }
+.pu-giant { background: #ff6b35; }
+.pu-tiny { background: #3bc9db; }
+.pu-bomb { background: #495057; }
+.pu-mystery { background: #e64980; }
 
 .ob {
   display: inline-block;

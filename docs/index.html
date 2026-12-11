@@ -65,12 +65,18 @@
         <button type="button" data-mode="timed">⏱ 限時 60 秒</button>
       </div>
 
-      <div class="field-label">起始場景 <small>每 15 分自動切換下一個</small></div>
+      <div class="field-label">起始場景 <small>每 15 分自動切換（共 10 種）</small></div>
       <div class="scene-picker" id="scene-picker">
         <button type="button" data-scene="0"><canvas aria-hidden="true"></canvas><span>白天草原</span></button>
         <button type="button" data-scene="1"><canvas aria-hidden="true"></canvas><span>夜晚森林</span></button>
         <button type="button" data-scene="2"><canvas aria-hidden="true"></canvas><span>科技城市</span></button>
         <button type="button" data-scene="3"><canvas aria-hidden="true"></canvas><span>太空世界</span></button>
+        <button type="button" data-scene="4"><canvas aria-hidden="true"></canvas><span>夕陽海灘</span></button>
+        <button type="button" data-scene="5"><canvas aria-hidden="true"></canvas><span>沙漠金字塔</span></button>
+        <button type="button" data-scene="6"><canvas aria-hidden="true"></canvas><span>雪山冰原</span></button>
+        <button type="button" data-scene="7"><canvas aria-hidden="true"></canvas><span>萬聖墓園</span></button>
+        <button type="button" data-scene="8"><canvas aria-hidden="true"></canvas><span>火山熔岩</span></button>
+        <button type="button" data-scene="9"><canvas aria-hidden="true"></canvas><span>天空之城</span></button>
       </div>
 
       <button type="button" class="btn primary big" data-action="start">開始遊戲</button>
@@ -92,6 +98,11 @@
             <span class="pu pu-magnet">磁</span>磁鐵 8s
             <span class="pu pu-slow">慢</span>減速 5s
             <span class="pu pu-double">×2</span>雙倍 10s
+            <span class="pu pu-dash">衝</span>衝刺 5s
+            <span class="pu pu-giant">巨</span>巨大 6s
+            <span class="pu pu-tiny">小</span>縮小 8s
+            <span class="pu pu-bomb">炸</span>炸彈
+            <span class="pu pu-mystery">箱</span>寶箱
           </li>
           <li class="obstacle-legend">
             小心：<span class="ob ob-moving"></span>移動管道

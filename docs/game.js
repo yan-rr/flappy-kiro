@@ -43,12 +43,16 @@
     powerupRadius: 18,
     coinRowChance: 0.6, // 兩組管道之間出現一排金幣的機率
     gapCoinChance: 0.3, // 管道開口中出現金幣的機率
-    powerupChance: 0.22, // 兩組管道之間出現道具的機率
+    powerupChance: 0.28, // 兩組管道之間出現道具的機率
     powerupMinScore: 1,
     magnetRadius: 230,
     magnetPull: 700, // px/s
     slowFactor: 0.5, // 減速時的世界速度倍率
-    invulnTime: 1.2, // 護盾破裂後的無敵時間（秒）
+    dashFactor: 2.15, // 衝刺時的世界速度倍率
+    dashExitInvuln: 1.5, // 衝刺結束後的無敵緩衝（秒），避免剛好卡在管道內死掉
+    giantScale: 1.85, // 巨大化倍率（可直接撞碎管道與敵人）
+    tinyScale: 0.58, // 縮小倍率（碰撞範圍同步縮小，好鑽窄縫）
+    invulnTime: 1.2, // 護盾破裂或巨大化結束後的無敵時間（秒）
 
     // 特殊障礙物（出現分數門檻與機率見 chooseKind）
     movingAmpMin: 30, // 移動管道上下擺幅
@@ -116,6 +120,11 @@
     magnet: { name: '磁鐵', color: '#f03e3e', duration: 8 },
     slow: { name: '減速', color: '#7950f2', duration: 5 },
     double: { name: '雙倍積分', color: '#f59f00', duration: 10 },
+    dash: { name: '衝刺', color: '#0ca678', duration: 5 },
+    giant: { name: '巨大化', color: '#ff6b35', duration: 6 },
+    tiny: { name: '縮小', color: '#3bc9db', duration: 8 },
+    bomb: { name: '炸彈', color: '#495057', duration: 0, instant: true },
+    mystery: { name: '神秘寶箱', color: '#e64980', duration: 0, instant: true },
   };
   const POWERUP_TYPES = Object.keys(POWERUPS);
 
@@ -138,8 +147,14 @@
     { id: 'night', name: '夜晚森林', icon: '☾' },
     { id: 'city', name: '科技城市', icon: '◆' },
     { id: 'space', name: '太空世界', icon: '★' },
+    { id: 'sunset', name: '夕陽海灘', icon: '≋' },
+    { id: 'desert', name: '沙漠金字塔', icon: '▲' },
+    { id: 'snow', name: '雪山冰原', icon: '✻' },
+    { id: 'graveyard', name: '萬聖墓園', icon: '✞' },
+    { id: 'volcano', name: '火山熔岩', icon: '❖' },
+    { id: 'sky', name: '天空之城', icon: '✧' },
   ];
-  // 從玩家選擇的起始場景開始，每 15 分切換到下一個，四個場景循環
+  // 從玩家選擇的起始場景開始，每 15 分切換到下一個，全部場景依序循環
   const sceneIndexFor = (score) => (save.prefs.startScene + Math.floor(score / CONFIG.scenePoints)) % SCENES.length;
 
   // 成就：value() 回傳目前進度（取歷史最佳與本局數值較大者）
@@ -154,7 +169,7 @@
     { id: 'powerups20', icon: '✨', name: '道具大師', desc: '累積使用 20 次特殊道具', reward: 20, target: 20, value: () => save.stats.totalPowerups },
     { id: 'survive120', icon: '⏳', name: '生存專家', desc: '單場遊戲存活 120 秒', reward: 40, target: 120, value: () => Math.floor(Math.max(save.stats.bestSurvival, inRun() ? game.runTime : 0)) },
     { id: 'timed20', icon: '⚡', name: '限時達人', desc: '限時模式獲得 20 分', reward: 25, target: 20, value: () => Math.max(save.stats.bestTimed, game.mode === 'timed' ? runScore() : 0) },
-    { id: 'explorer', icon: '🌌', name: '場景旅人', desc: '單場遊戲經歷全部四種場景', reward: 30, target: 4, value: () => Math.max(save.stats.bestScenes, inRun() ? runScenes() : 0) },
+    { id: 'explorer', icon: '🌌', name: '場景旅人', desc: '單場遊戲經歷 4 種不同場景', reward: 30, target: 4, value: () => Math.max(save.stats.bestScenes, inRun() ? runScenes() : 0) },
   ];
   const ACH_IDS = new Set(ACHIEVEMENTS.map((a) => a.id));
   const runScenes = () => Math.min(SCENES.length, Math.floor(game.score / CONFIG.scenePoints) + 1);
@@ -710,6 +725,19 @@
         [784, 659, 523].forEach((f, i) => tone(f, i * 0.14, 0.22, { type: 'triangle', vol: 0.14 }));
         tone(392, 0.42, 0.5, { type: 'triangle', vol: 0.14 });
       },
+      dash() {
+        tone(260, 0, 0.22, { type: 'sawtooth', vol: 0.08, to: 1040 });
+        tone(520, 0.08, 0.26, { type: 'triangle', vol: 0.12, to: 1560 });
+      },
+      smash() {
+        tone(220, 0, 0.16, { type: 'sawtooth', vol: 0.12, to: 65 });
+        tone(440, 0.03, 0.12, { type: 'square', vol: 0.08, to: 880 });
+      },
+      bomb() {
+        tone(180, 0, 0.35, { type: 'sawtooth', vol: 0.14, to: 42 });
+        tone(320, 0.04, 0.24, { type: 'square', vol: 0.08, to: 70 });
+        tone(760, 0.1, 0.18, { type: 'triangle', vol: 0.09, to: 120 });
+      },
       click() {
         tone(880, 0, 0.05, { type: 'triangle', vol: 0.08 });
       },
@@ -721,7 +749,7 @@
     const STEP = 0.25; // 八分音符（120 BPM）
     const MELODY = [0, 4, 7, 12, 7, 4, 0, 4, 5, 9, 12, 9, 5, 9, 12, 14, 7, 11, 14, 19, 14, 11, 7, 11, 12, 7, 4, 7, 0, null, null, null];
     const BASS = [0, 0, 5, 5, 7, 7, 0, 0];
-    const SCENE_KEY = [0, -3, 4, -7]; // 白天 C、夜晚 A、城市 E、太空 F
+    const SCENE_KEY = [0, -3, 4, -7, 2, -5, 5, -6, -2, 7]; // 10 個場景各自不同調性
     let step = 0;
     let next = 0;
     return {
@@ -867,12 +895,15 @@
     timeLeft: TIMED_DURATION,
     runTime: 0, // 本局實際存活秒數（不含暫停）
     endReason: null, // 'crash' | 'timeup'
+    shake: 0, // 撞碎與炸彈的短暫震動秒數
+    shockwave: null, // 炸彈擴散光環 { x, y, t }
   };
 
   // 道具效果：數字為剩餘秒數；shield 為是否持有
-  const effects = { shield: false, magnet: 0, slow: 0, double: 0, invuln: 0 };
+  const effects = { shield: false, magnet: 0, slow: 0, double: 0, dash: 0, giant: 0, tiny: 0, invuln: 0 };
 
-  const ghost = { x: CONFIG.ghostX, y: H * 0.42, vy: 0, rot: 0, flapGlow: 0, dead: false };
+  const ghost = { x: CONFIG.ghostX, y: H * 0.42, vy: 0, rot: 0, scale: 1, flapGlow: 0, dead: false };
+  const ghostHitRadius = () => CONFIG.hitRadius * ghost.scale;
   let pipes = [];
   let coins = [];
   let powerups = [];
@@ -1006,7 +1037,13 @@
     const pointAt = (t) => ({ x: lerp(left, right, t), y: lerp(c1, c2, t) });
 
     if (game.score >= CONFIG.powerupMinScore && powerups.length === 0 && Math.random() < CONFIG.powerupChance) {
-      const choices = POWERUP_TYPES.filter((t) => !(t === 'shield' && effects.shield));
+      const hasThreats = enemies.length > 0 || pipes.some((q) => q.kind === 'laser' && !q.laserBroken && q.x > ghost.x);
+      const choices = POWERUP_TYPES.filter((t) => {
+        if (t === 'shield' && effects.shield) return false;
+        if (t === 'dash' && effects.dash > 1) return false;
+        if (t === 'bomb' && !hasThreats && game.score < CONFIG.enemyMinScore) return false;
+        return true;
+      });
       const type = choices[Math.floor(Math.random() * choices.length)];
       const p = pointAt(0.5);
       powerups.push({ type, x: p.x, y: p.y, baseY: p.y, phase: rand(0, Math.PI * 2) });
@@ -1029,8 +1066,14 @@
     effects.magnet = 0;
     effects.slow = 0;
     effects.double = 0;
+    effects.dash = 0;
+    effects.giant = 0;
+    effects.tiny = 0;
     effects.invuln = 0;
     game.worldScale = 1;
+    game.shake = 0;
+    game.shockwave = null;
+    ghost.scale = 1;
   }
 
   function resetWorld() {
@@ -1260,7 +1303,7 @@
   }
 
   function flap() {
-    ghost.vy = CONFIG.flapVelocity;
+    ghost.vy = effects.dash > 0 ? CONFIG.flapVelocity * 0.68 : CONFIG.flapVelocity;
     ghost.flapGlow = 1;
     sounds.jump.play();
     // 跳躍時從身後噴出的像素煙
@@ -1437,6 +1480,14 @@
     setScene(idx, true); // 主選單背景立即換成選擇的場景
     sfx.click();
     renderMenu();
+    const activeBtn = document.querySelector(`#scene-picker [data-scene="${idx}"]`);
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      try {
+        activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      } catch {
+        /* 舊版瀏覽器忽略 */
+      }
+    }
   }
 
   // 用實際的場景繪製函式產生縮圖
@@ -1692,17 +1743,139 @@
     checkAchievements();
   }
 
+  function triggerBomb(x, y) {
+    game.shake = Math.max(game.shake, 0.28);
+    game.shockwave = { x, y, t: 0 };
+    let cleared = 0;
+    for (const e of enemies) {
+      if (!e.dead && e.x < gameW + 260) {
+        e.dead = true;
+        cleared += 1;
+        burst(e.cx, e.y, '#ff922b', 16, 240);
+      }
+    }
+    for (const p of pipes) {
+      if (p.kind === 'laser' && !p.laserBroken && !p.smashed && p.x + CONFIG.pipeWidth > 0 && p.x < gameW + 260) {
+        p.laserBroken = true;
+        p.laserState = 'off';
+        cleared += 1;
+        const bx = p.x + CONFIG.pipeWidth / 2;
+        burst(bx, p.center - p.gap / 2, '#ffa94d', 12, 200);
+        burst(bx, p.center + p.gap / 2, '#ffa94d', 12, 200);
+      }
+    }
+    sfx.bomb();
+    return cleared;
+  }
+
+  function grantBonusCoins(amount, x, y) {
+    game.runCoins += amount;
+    save.coins += amount;
+    save.stats.totalCoins += amount;
+    persist.coins();
+    persist.stats();
+    updateScoreUI();
+    const flies = Math.min(10, amount);
+    for (let i = 0; i < flies && hudFx.flyCoins.length < 16; i++) {
+      hudFx.flyCoins.push({ sx: x + rand(-18, 18), sy: y + rand(-18, 18), t: -i * 0.03 });
+    }
+    burst(x, y, '#ffd43b', 18, 240);
+    sfx.buy();
+  }
+
+  function applyPowerupEffect(type, x, y, fromMystery) {
+    const def = POWERUPS[type];
+    const prefix = fromMystery ? '寶箱：' : '';
+    if (type === 'shield') {
+      effects.shield = true;
+      floatText(x, y - 20, `${prefix}${def.name}！`, def.color, 24);
+      sfx.powerup();
+    } else if (type === 'bomb') {
+      const cleared = triggerBomb(x, y);
+      const label = cleared > 0 ? `${prefix}清場 ×${cleared}！` : `${prefix}轟炸清場！`;
+      floatText(x, y - 20, label, '#ff922b', 24);
+    } else if (type === 'dash') {
+      effects.dash = def.duration;
+      ghost.vy *= 0.35;
+      floatText(x, y - 20, `${prefix}衝刺！`, def.color, 24);
+      sfx.dash();
+    } else if (type === 'giant') {
+      effects.giant = def.duration;
+      effects.tiny = 0; // 巨大化與縮小互斥，後取得的覆蓋前者
+      floatText(x, y - 20, `${prefix}巨大化！`, def.color, 24);
+      sfx.powerup();
+    } else if (type === 'tiny') {
+      effects.tiny = def.duration;
+      effects.giant = 0;
+      floatText(x, y - 20, `${prefix}縮小！`, def.color, 24);
+      sfx.powerup();
+    } else {
+      effects[type] = def.duration; // 重複取得時重新計時，不會疊加出錯
+      floatText(x, y - 20, `${prefix}${def.name}！`, def.color, 24);
+      sfx.powerup();
+    }
+    burst(x, y, def.color, 14, 220);
+  }
+
   function activatePowerup(type, x, y) {
     const def = POWERUPS[type];
-    if (type === 'shield') effects.shield = true;
-    else effects[type] = def.duration; // 重複取得時重新計時，不會疊加出錯
     game.powerupsUsed += 1;
     save.stats.totalPowerups += 1;
     persist.stats();
-    burst(x, y, def.color, 14, 220);
-    floatText(x, y - 20, def.name + '！', def.color, 24);
-    sfx.powerup();
+    if (type === 'mystery') {
+      burst(x, y, def.color, 14, 220);
+      // 神秘寶箱：25% 開出大量金幣大禮包，75% 隨機開出一種強效道具
+      if (Math.random() < 0.25) {
+        const bonus = Math.floor(rand(8, 15));
+        grantBonusCoins(bonus, x, y);
+        floatText(x, y - 22, `寶箱 +${bonus} 金幣！`, '#ffd43b', 24);
+      } else {
+        const hasThreats = enemies.some((e) => !e.dead && e.x < gameW + 220) || pipes.some((q) => q.kind === 'laser' && !q.laserBroken);
+        const pool = ['dash', 'giant', 'shield', 'magnet', 'double', 'tiny', 'slow', 'bomb'].filter((t) => {
+          if (t === 'shield' && effects.shield) return false;
+          if (t === 'dash' && effects.dash > 1) return false;
+          if (t === 'bomb' && !hasThreats) return false;
+          return true;
+        });
+        const rolled = pool[Math.floor(Math.random() * pool.length)] || 'double';
+        applyPowerupEffect(rolled, x, y, true);
+      }
+    } else {
+      applyPowerupEffect(type, x, y, false);
+    }
     checkAchievements();
+  }
+
+  function smashPipe(p) {
+    p.smashed = true;
+    let pts = 1;
+    if (!p.passed) {
+      p.passed = true;
+      pts += effects.double > 0 ? 2 : 1;
+    } else if (effects.double > 0) {
+      pts = 2;
+    }
+    game.score += pts;
+    game.shake = Math.max(game.shake, 0.22);
+    updateScoreUI();
+    checkAchievements();
+    const cx = p.x + CONFIG.pipeWidth / 2;
+    const cy = clamp(ghost.y, 60, GROUND_Y - 60);
+    const pal = PIPE_PALETTES[p.kind] || PIPE_PALETTES.pipe;
+    for (let i = 0; i < 18; i++) {
+      addParticle({
+        x: cx + rand(-22, 22),
+        y: cy + rand(-70, 70),
+        vx: rand(60, 320),
+        vy: rand(-240, 140),
+        gravity: 560,
+        life: rand(0.45, 0.8),
+        size: rand(4, 8),
+        color: i % 3 === 0 ? '#fff3bf' : i % 2 === 0 ? pal.light : pal.dark,
+      });
+    }
+    floatText(cx, cy - 28, `撞碎 +${pts}！`, '#ff922b', 24);
+    sfx.smash();
   }
 
   function breakShield() {
@@ -1717,22 +1890,47 @@
     effects.magnet = Math.max(0, effects.magnet - dt);
     effects.slow = Math.max(0, effects.slow - dt);
     effects.double = Math.max(0, effects.double - dt);
+    effects.tiny = Math.max(0, effects.tiny - dt);
+    if (effects.dash > 0) {
+      effects.dash = Math.max(0, effects.dash - dt);
+      if (effects.dash === 0) {
+        // 衝刺結束後給 1.5 秒無敵緩衝並輕微托起，避免卡在管道裡死掉
+        effects.invuln = Math.max(effects.invuln, CONFIG.dashExitInvuln);
+        ghost.vy = Math.min(ghost.vy, -140);
+      }
+    }
+    if (effects.giant > 0) {
+      effects.giant = Math.max(0, effects.giant - dt);
+      if (effects.giant === 0) {
+        effects.invuln = Math.max(effects.invuln, CONFIG.invulnTime);
+      }
+    }
     effects.invuln = Math.max(0, effects.invuln - dt);
-    const target = effects.slow > 0 ? CONFIG.slowFactor : 1;
-    // 線性過渡約 0.25 秒，結束後必定精確回到原本速度
-    const stepScale = dt * 2;
+    game.shake = Math.max(0, game.shake - dt);
+    if (game.shockwave) {
+      game.shockwave.t += dt / 0.45;
+      if (game.shockwave.t >= 1) game.shockwave = null;
+    }
+
+    const targetScale = effects.giant > 0 ? CONFIG.giantScale : effects.tiny > 0 ? CONFIG.tinyScale : 1;
+    ghost.scale += (targetScale - ghost.scale) * Math.min(1, dt * 10);
+
+    const target = effects.dash > 0 ? CONFIG.dashFactor : effects.slow > 0 ? CONFIG.slowFactor : 1;
+    const stepScale = dt * (effects.dash > 0 || game.worldScale > 1 ? 5 : 2);
     if (game.worldScale < target) game.worldScale = Math.min(target, game.worldScale + stepScale);
     else if (game.worldScale > target) game.worldScale = Math.max(target, game.worldScale - stepScale);
   }
 
   function updatePickups(dt, speed) {
-    const reach = CONFIG.hitRadius + CONFIG.coinRadius;
+    const pickupR = Math.max(CONFIG.hitRadius, ghostHitRadius()) + (effects.dash > 0 ? 10 : 0);
+    const reach = pickupR + CONFIG.coinRadius;
+    const pullRadius = effects.magnet > 0 ? CONFIG.magnetRadius : effects.dash > 0 ? 115 : 0;
     for (const c of coins) {
       c.x -= speed * dt;
       const dx = ghost.x - c.x;
       const dy = ghost.y - c.y;
       const d = Math.hypot(dx, dy);
-      if (effects.magnet > 0 && d < CONFIG.magnetRadius && d > 0) {
+      if (pullRadius > 0 && d < pullRadius && d > 0) {
         const step = Math.min(CONFIG.magnetPull * dt, d);
         c.x += (dx / d) * step;
         c.y += (dy / d) * step;
@@ -1745,7 +1943,7 @@
     }
     coins = coins.filter((c) => !c.collected && c.x > -CONFIG.coinRadius * 2);
 
-    const preach = CONFIG.hitRadius + CONFIG.powerupRadius;
+    const preach = pickupR + CONFIG.powerupRadius;
     for (const p of powerups) {
       p.x -= speed * dt;
       p.y = p.baseY + Math.sin(game.time * 3 + p.phase) * 6;
@@ -1793,12 +1991,17 @@
     }
   }
 
-  // 障礙物自身的動畫（受減速道具影響）
+  // 障礙物自身的動畫（減速時變慢，衝刺時維持正常頻率）
   function updateObstacle(p, dt) {
-    p.t = (p.t || 0) + dt * game.worldScale;
+    if (p.smashed) return;
+    p.t = (p.t || 0) + dt * Math.min(1, game.worldScale);
     if (p.kind === 'moving') {
       p.center = p.baseCenter + Math.sin(p.t * CONFIG.movingSpeed + p.phase) * p.amp;
     } else if (p.kind === 'laser') {
+      if (p.laserBroken) {
+        p.laserState = 'off';
+        return;
+      }
       const st = laserStateOf(p);
       const bx = p.x + CONFIG.pipeWidth / 2;
       const nodeTop = p.center - p.gap / 2 - CONFIG.laserNodeR;
@@ -1820,7 +2023,7 @@
   function updateEnemies(dt, speed) {
     for (const e of enemies) {
       e.x -= speed * dt;
-      e.t += dt * game.worldScale;
+      e.t += dt * Math.min(1, game.worldScale);
       e.y = e.base + Math.sin(e.t * CONFIG.enemySpeed + e.phase) * e.amp;
       e.cx = e.x + Math.sin(e.t * 2.2 + e.wobble) * 10;
     }
@@ -1835,15 +2038,37 @@
   }
 
   function updateGhostPhysics(dt) {
-    ghost.vy = Math.min(ghost.vy + CONFIG.gravity * dt, CONFIG.maxFallSpeed);
-    ghost.y += ghost.vy * dt;
-    const r = CONFIG.hitRadius;
+    const r = ghostHitRadius();
+    if (effects.dash > 0) {
+      // 衝刺模式：抵銷重力讓幽靈水平高速衝刺，玩家仍可點擊上下微調吃金幣
+      ghost.vy *= Math.max(0, 1 - dt * 6.5);
+      ghost.y += ghost.vy * dt;
+      const safeBottom = GROUND_Y - r - 16;
+      if (ghost.y > safeBottom) {
+        ghost.y += (safeBottom - ghost.y) * Math.min(1, dt * 12);
+        ghost.vy = Math.min(ghost.vy, 0);
+      }
+      if (Math.random() < dt * 45) {
+        addParticle({
+          x: ghost.x - r * 0.9,
+          y: ghost.y + rand(-r * 0.7, r * 0.7),
+          vx: rand(-260, -140),
+          vy: rand(-25, 25),
+          life: rand(0.18, 0.32),
+          size: rand(3, 6),
+          color: Math.random() < 0.5 ? '#38d9a9' : '#fff3bf',
+        });
+      }
+    } else {
+      ghost.vy = Math.min(ghost.vy + CONFIG.gravity * dt, CONFIG.maxFallSpeed);
+      ghost.y += ghost.vy * dt;
+    }
     if (ghost.y - r < 0) {
       // 頂部邊界：不可飛出畫面
       ghost.y = r;
       ghost.vy = Math.max(ghost.vy, 0);
     }
-    const targetRot = clamp(ghost.vy / 900, -0.45, 1.1);
+    const targetRot = effects.dash > 0 ? clamp(ghost.vy / 1400, -0.25, 0.25) : clamp(ghost.vy / 900, -0.45, 1.1);
     ghost.rot += (targetRot - ghost.rot) * Math.min(1, dt * 10);
     ghost.flapGlow = Math.max(0, ghost.flapGlow - dt * 4);
   }
@@ -1865,7 +2090,8 @@
   }
 
   function hitsObstacle(p) {
-    const r = CONFIG.hitRadius;
+    if (p.smashed || p.laserBroken) return false;
+    const r = ghostHitRadius();
     const { pipeWidth: pw, capHeight: ch, capOverhang: co } = CONFIG;
     const gx = ghost.x;
     const gy = ghost.y;
@@ -1903,12 +2129,12 @@
     return false;
   }
 
-  function checkPipeCollision() {
-    return pipes.some(hitsObstacle);
+  function findPipeHit() {
+    return pipes.find(hitsObstacle) || null;
   }
 
   function findEnemyHit() {
-    const reach = CONFIG.hitRadius + CONFIG.enemyRadius - 2;
+    const reach = ghostHitRadius() + CONFIG.enemyRadius - 2 + (effects.dash > 0 ? 10 : 0);
     return enemies.find((e) => !e.dead && Math.hypot(ghost.x - e.cx, ghost.y - e.y) < reach) || null;
   }
 
@@ -1935,7 +2161,7 @@
     for (const p of pipes) {
       p.x -= speed * dt;
       updateObstacle(p, dt);
-      if (!p.passed && p.x + CONFIG.pipeWidth < ghost.x - CONFIG.hitRadius) {
+      if (!p.passed && p.x + CONFIG.pipeWidth < ghost.x - ghostHitRadius()) {
         p.passed = true;
         const points = effects.double > 0 ? 2 : 1;
         game.score += points;
@@ -1958,9 +2184,16 @@
     updateEnemies(dt, speed);
     updateBackground(dt, speed);
 
-    if (ghost.y + CONFIG.hitRadius >= GROUND_Y) {
-      ghost.y = GROUND_Y - CONFIG.hitRadius;
-      if (effects.invuln > 0 || effects.shield) {
+    const hitR = ghostHitRadius();
+    if (ghost.y + hitR >= GROUND_Y) {
+      ghost.y = GROUND_Y - hitR;
+      if (effects.dash > 0) {
+        ghost.vy = Math.min(ghost.vy, -120);
+      } else if (effects.giant > 0) {
+        ghost.vy = CONFIG.flapVelocity * 0.85;
+        game.shake = Math.max(game.shake, 0.14);
+        burst(ghost.x, GROUND_Y, '#ffd43b', 8, 140);
+      } else if (effects.invuln > 0 || effects.shield) {
         // 護盾也能抵擋一次落地，並把幽靈彈回空中
         if (effects.invuln <= 0) breakShield();
         ghost.vy = CONFIG.flapVelocity * 0.9;
@@ -1969,8 +2202,11 @@
         return;
       }
     }
-    if (checkPipeCollision()) {
-      if (effects.invuln > 0) {
+    const hitPipe = findPipeHit();
+    if (hitPipe && effects.dash <= 0) {
+      if (effects.giant > 0) {
+        smashPipe(hitPipe);
+      } else if (effects.invuln > 0) {
         // 仍在管道內時延長無敵，避免護盾擋下後又立刻撞死
         effects.invuln = Math.max(effects.invuln, 0.25);
       } else if (effects.shield) {
@@ -1982,12 +2218,24 @@
     }
 
     const enemy = findEnemyHit();
-    if (enemy && effects.invuln <= 0) {
-      if (effects.shield) {
-        breakShield();
-        destroyEnemy(enemy); // 護盾會擊退敵人
-      } else {
-        die();
+    if (enemy) {
+      if (effects.dash > 0 || effects.giant > 0) {
+        destroyEnemy(enemy);
+        if (effects.giant > 0) {
+          const pts = effects.double > 0 ? 2 : 1;
+          game.score += pts;
+          game.shake = Math.max(game.shake, 0.16);
+          floatText(enemy.cx, enemy.y - 42, `+${pts}`, '#ff922b', 22);
+          updateScoreUI();
+          checkAchievements();
+        }
+      } else if (effects.invuln <= 0) {
+        if (effects.shield) {
+          breakShield();
+          destroyEnemy(enemy); // 護盾會擊退敵人
+        } else {
+          die();
+        }
       }
     }
   }
@@ -2366,11 +2614,21 @@
       farStars(c, rnd, h, primary);
     });
     layers.galaxy = buildGalaxy();
+    const vigDay = buildVignette('rgba(20, 60, 110, 0.22)');
+    const vigNight = buildVignette('rgba(2, 6, 22, 0.55)');
+    const vigCity = buildVignette('rgba(12, 0, 30, 0.5)');
+    const vigSpace = buildVignette('rgba(0, 0, 0, 0.6)');
     layers.vignette = {
-      day: buildVignette('rgba(20, 60, 110, 0.22)'),
-      night: buildVignette('rgba(2, 6, 22, 0.55)'),
-      city: buildVignette('rgba(12, 0, 30, 0.5)'),
-      space: buildVignette('rgba(0, 0, 0, 0.6)'),
+      day: vigDay,
+      night: vigNight,
+      city: vigCity,
+      space: vigSpace,
+      sunset: vigDay,
+      desert: vigDay,
+      snow: vigDay,
+      sky: vigDay,
+      graveyard: vigNight,
+      volcano: vigCity,
     };
     layers.dayFar = makeLayer(150, 11, paintHills('#a6dcc0', 6, 140, 220, 70, 120));
     layers.dayNear = makeLayer(100, 12, paintHills('#86c96a', 8, 90, 150, 40, 80));
@@ -2380,12 +2638,310 @@
     layers.cityNear = makeLayer(240, 32, paintSkyline('#170a33', ['#ffd166', '#5ce1e6', '#ff8fd8', '#3a2a66'], 60, 120, 90, 220, true));
     layers.spaceNear = makeLayer(GROUND_Y, 43, paintStars(55, 1.2, 2.2, ['#ffffff', '#ffe8a3', '#a5d8ff']));
     citySun = buildCitySun();
+
+    // 5. 夕陽海灘：遠方海島岬角 + 海岸椰子樹剪影
+    layers.sunsetIslands = makeLayer(120, 51, paintHills('#431c53', 5, 120, 210, 45, 95));
+    layers.sunsetPalms = makeLayer(190, 52, (c, rnd, h) => {
+      c.fillStyle = '#210b2c';
+      c.fillRect(-10, h - 14, TILE + 20, 14);
+      for (let x = 35; x < TILE; x += 130 + rnd() * 95) {
+        const th = 95 + rnd() * 65;
+        const lean = (rnd() - 0.35) * 32;
+        const tx = x + lean;
+        const ty = h - 10 - th;
+        c.strokeStyle = '#210b2c';
+        c.lineWidth = 7;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(x, h - 8);
+        c.quadraticCurveTo(x + lean * 0.35, h - 10 - th * 0.55, tx, ty);
+        c.stroke();
+        c.fillStyle = '#210b2c';
+        for (let i = 0; i < 7; i++) {
+          const a = -Math.PI * 1.15 + (i / 6) * Math.PI * 1.3;
+          const len = 32 + rnd() * 14;
+          c.beginPath();
+          c.moveTo(tx, ty);
+          c.quadraticCurveTo(tx + Math.cos(a) * len * 0.55, ty + Math.sin(a) * len * 0.55 - 10, tx + Math.cos(a) * len, ty + Math.sin(a) * len + 12);
+          c.quadraticCurveTo(tx + Math.cos(a) * len * 0.5, ty + Math.sin(a) * len * 0.5 - 2, tx, ty + 3);
+          c.fill();
+        }
+      }
+    });
+
+    // 6. 沙漠金字塔：雙面受光金字塔群 + 沙丘 + 仙人掌
+    layers.desertPyramids = makeLayer(200, 61, (c, rnd, h) => {
+      const specs = [
+        [110, 155, 220],
+        [330, 110, 160],
+        [610, 175, 250],
+        [835, 95, 140],
+      ];
+      for (const [cx, ph, pw] of specs) {
+        c.fillStyle = '#e09f3e';
+        c.beginPath();
+        c.moveTo(cx - pw * 0.5, h);
+        c.lineTo(cx, h - ph);
+        c.lineTo(cx + pw * 0.08, h);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#9e5822';
+        c.beginPath();
+        c.moveTo(cx + pw * 0.08, h);
+        c.lineTo(cx, h - ph);
+        c.lineTo(cx + pw * 0.5, h);
+        c.closePath();
+        c.fill();
+      }
+    });
+    layers.desertDunes = makeLayer(130, 62, paintHills('#d88c3a', 6, 150, 240, 55, 105));
+    layers.desertCacti = makeLayer(110, 63, (c, rnd, h) => {
+      c.fillStyle = '#6b3a19';
+      for (let x = 30; x < TILE; x += 85 + rnd() * 90) {
+        const ch = 36 + rnd() * 44;
+        const bx = Math.round(x);
+        c.fillRect(bx - 4, h - ch, 8, ch);
+        c.fillRect(bx - 3, h - ch - 2, 6, 3);
+        if (rnd() > 0.25) {
+          const ay = Math.round(h - ch * 0.62);
+          c.fillRect(bx - 16, ay, 12, 6);
+          c.fillRect(bx - 16, ay - 14, 6, 16);
+        }
+        if (rnd() > 0.3) {
+          const ay = Math.round(h - ch * 0.48);
+          c.fillRect(bx + 4, ay, 12, 6);
+          c.fillRect(bx + 10, ay - 16, 6, 18);
+        }
+      }
+      c.fillRect(-10, h - 5, TILE + 20, 5);
+    });
+
+    // 7. 雪山冰原：覆雪冰峰 + 雪松森林 + 雪坡
+    layers.snowPeaks = makeLayer(250, 71, (c, rnd, h) => {
+      const peaks = 5;
+      const w = TILE / peaks;
+      for (let i = 0; i < peaks; i++) {
+        const px = i * w + w * 0.5 + (rnd() - 0.5) * 30;
+        const ph = 140 + rnd() * 95;
+        const bw = w * 0.85;
+        c.fillStyle = '#75a9c8';
+        c.beginPath();
+        c.moveTo(px - bw, h);
+        c.lineTo(px, h - ph);
+        c.lineTo(px + bw, h);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#5a8eb0';
+        c.beginPath();
+        c.moveTo(px, h - ph);
+        c.lineTo(px + bw, h);
+        c.lineTo(px + bw * 0.12, h);
+        c.closePath();
+        c.fill();
+        // 山頂白雪帽
+        const cap = ph * 0.42;
+        c.fillStyle = '#f4fbff';
+        c.beginPath();
+        c.moveTo(px, h - ph);
+        c.lineTo(px - bw * 0.42, h - ph + cap);
+        c.lineTo(px - bw * 0.15, h - ph + cap * 0.82);
+        c.lineTo(px + bw * 0.08, h - ph + cap * 1.05);
+        c.lineTo(px + bw * 0.42, h - ph + cap);
+        c.closePath();
+        c.fill();
+      }
+    });
+    layers.snowPines = makeLayer(170, 72, (c, rnd, h) => {
+      for (let i = 0; i < 22; i++) {
+        const th = 80 + rnd() * 75;
+        const tx = (i / 22) * TILE + rnd() * 28;
+        c.fillStyle = '#244d6a';
+        pine(c, tx, h, th * 0.55, th);
+        c.fillStyle = '#eaf8ff';
+        c.beginPath();
+        c.moveTo(tx - th * 0.14, h - th * 0.72);
+        c.lineTo(tx + th * 0.14, h - th * 0.72);
+        c.lineTo(tx, h - th * 1.09);
+        c.closePath();
+        c.fill();
+      }
+      c.fillStyle = '#d0ecf7';
+      c.fillRect(-10, h - 6, TILE + 20, 6);
+    });
+    layers.snowDrifts = makeLayer(68, 73, paintHills('#e8f7fc', 7, 120, 190, 28, 56));
+
+    // 8. 萬聖墓園：遠方枯木古堡尖塔 + 近景墓碑、十字架、鐵欄杆與發光南瓜燈
+    layers.graveHills = makeLayer(210, 81, (c, rnd, h) => {
+      paintHills('#1f0e38', 5, 140, 220, 70, 125)(c, rnd, h);
+      c.fillStyle = '#160929';
+      for (const sx of [160, 560, 840]) {
+        c.fillRect(sx - 18, h - 145, 36, 95);
+        c.beginPath();
+        c.moveTo(sx - 24, h - 145);
+        c.lineTo(sx, h - 195);
+        c.lineTo(sx + 24, h - 145);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#ffd166';
+        c.fillRect(sx - 4, h - 130, 8, 14);
+        c.fillStyle = '#160929';
+      }
+    });
+    layers.graveStones = makeLayer(145, 82, (c, rnd, h) => {
+      // 鐵欄杆
+      c.fillStyle = '#120722';
+      c.fillRect(-10, h - 34, TILE + 20, 3);
+      for (let fx = 0; fx < TILE; fx += 22) {
+        c.fillRect(fx, h - 46, 3, 46);
+        c.fillRect(fx - 1, h - 49, 5, 4);
+      }
+      for (let x = 24; x < TILE; x += 56 + rnd() * 44) {
+        const kind = rnd();
+        c.fillStyle = '#291749';
+        if (kind < 0.45) {
+          // 圓頂墓碑
+          const sw = 24 + rnd() * 10;
+          const sh = 38 + rnd() * 26;
+          c.fillRect(x - sw / 2, h - sh, sw, sh);
+          c.beginPath();
+          c.arc(x, h - sh, sw / 2, Math.PI, 0);
+          c.fill();
+          c.fillStyle = '#160a2c';
+          c.fillRect(x - sw * 0.28, h - sh + 6, sw * 0.56, 3);
+        } else if (kind < 0.78) {
+          // 十字架
+          const ch = 52 + rnd() * 30;
+          c.fillRect(x - 4, h - ch, 8, ch);
+          c.fillRect(x - 16, h - ch + 14, 32, 7);
+        } else {
+          // 發光南瓜燈
+          c.fillStyle = '#ff7b00';
+          c.beginPath();
+          c.ellipse(x, h - 15, 16, 13, 0, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = '#3d6b45';
+          c.fillRect(x - 2, h - 31, 4, 5);
+          c.fillStyle = '#ffe066';
+          c.fillRect(x - 8, h - 19, 4, 4);
+          c.fillRect(x + 4, h - 19, 4, 4);
+          c.fillRect(x - 6, h - 11, 12, 3);
+        }
+      }
+      c.fillStyle = '#120722';
+      c.fillRect(-10, h - 6, TILE + 20, 6);
+    });
+
+    // 9. 火山熔岩：冒岩漿的火山錐 + 黝黑玄武岩柱
+    layers.volcanoCones = makeLayer(250, 91, (c, rnd, h) => {
+      const cones = [
+        [170, 210, 220],
+        [490, 165, 180],
+        [790, 225, 240],
+      ];
+      for (const [cx, ch, bw] of cones) {
+        c.fillStyle = '#2d0c12';
+        c.beginPath();
+        c.moveTo(cx - bw, h);
+        c.lineTo(cx - 26, h - ch);
+        c.lineTo(cx + 26, h - ch);
+        c.lineTo(cx + bw, h);
+        c.closePath();
+        c.fill();
+        // 火山口熾熱熔岩與流道
+        c.fillStyle = '#ff6b35';
+        c.fillRect(cx - 22, h - ch, 44, 7);
+        c.fillStyle = '#ffd166';
+        c.fillRect(cx - 14, h - ch, 28, 4);
+        c.strokeStyle = '#ff6b35';
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(cx - 6, h - ch + 5);
+        c.quadraticCurveTo(cx - 24, h - ch * 0.55, cx - 12, h - 20);
+        c.moveTo(cx + 8, h - ch + 5);
+        c.quadraticCurveTo(cx + 28, h - ch * 0.5, cx + 44, h - 10);
+        c.stroke();
+      }
+    });
+    layers.volcanoCrags = makeLayer(150, 92, (c, rnd, h) => {
+      c.fillStyle = '#1a060a';
+      let x = -10;
+      while (x < TILE + 10) {
+        const w = 28 + rnd() * 46;
+        const ph = 45 + rnd() * 95;
+        c.beginPath();
+        c.moveTo(x, h);
+        c.lineTo(x + w * 0.35, h - ph);
+        c.lineTo(x + w * 0.72, h - ph * 0.82);
+        c.lineTo(x + w + 4, h);
+        c.closePath();
+        c.fill();
+        x += w * 0.85;
+      }
+    });
+
+    // 10. 天空之城：漂浮神殿空島與瀑布 + 下方雲海
+    layers.skyIslands = makeLayer(260, 101, (c, rnd, h) => {
+      const islands = [
+        [150, 75, 130, true],
+        [455, 108, 108, true],
+        [755, 65, 145, true],
+      ];
+      for (const [cx, topY, iw, hasTemple] of islands) {
+        // 島底岩錐
+        c.fillStyle = '#7f8fa6';
+        c.beginPath();
+        c.moveTo(cx - iw * 0.5, topY + 12);
+        c.lineTo(cx + iw * 0.5, topY + 12);
+        c.lineTo(cx + iw * 0.22, topY + 58);
+        c.lineTo(cx - 4, topY + 82);
+        c.lineTo(cx - iw * 0.28, topY + 52);
+        c.closePath();
+        c.fill();
+        // 綠茵草皮
+        c.fillStyle = '#52b788';
+        c.fillRect(cx - iw * 0.52, topY + 4, iw * 1.04, 12);
+        if (hasTemple) {
+          c.fillStyle = '#f8f9fa';
+          c.fillRect(cx - 26, topY - 22, 52, 26);
+          c.fillStyle = '#ffd166';
+          c.beginPath();
+          c.moveTo(cx - 32, topY - 22);
+          c.lineTo(cx, topY - 40);
+          c.lineTo(cx + 32, topY - 22);
+          c.closePath();
+          c.fill();
+          c.fillStyle = '#90e0ef';
+          for (const dx of [-16, -4, 8]) c.fillRect(cx + dx, topY - 18, 6, 18);
+          // 傾瀉而下的瀑布
+          c.fillStyle = 'rgba(180, 245, 255, 0.78)';
+          c.fillRect(cx + iw * 0.16, topY + 14, 12, h - topY - 14);
+          c.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          c.fillRect(cx + iw * 0.16 + 3, topY + 14, 4, h - topY - 14);
+        }
+      }
+    });
+    layers.skyCloudSea = makeLayer(110, 102, (c, rnd, h) => {
+      paintHills('rgba(210, 240, 255, 0.85)', 7, 130, 210, 48, 92)(c, rnd, h);
+      paintHills('#ffffff', 9, 100, 170, 32, 68)(c, rnd, h);
+    });
   }
 
   // ---------------------------------------------------------------------------
   // 場景：背景動畫元素
   // ---------------------------------------------------------------------------
-  const ambient = { birds: [], fireflies: [], cars: [], meteors: [], nightStars: [], spaceStars: [], meteorTimer: 1.5 };
+  const ambient = {
+    birds: [],
+    fireflies: [],
+    cars: [],
+    meteors: [],
+    nightStars: [],
+    spaceStars: [],
+    snowflakes: [],
+    embers: [],
+    bats: [],
+    sand: [],
+    meteorTimer: 1.5,
+  };
 
   function initAmbient() {
     const rnd = mulberry32(7);
@@ -2394,6 +2950,10 @@
     for (let i = 0; i < 5; i++) ambient.cars.push({ x: rnd() * W, y: 80 + rnd() * 220, speed: (rnd() < 0.5 ? -1 : 1) * (90 + rnd() * 120), color: rnd() < 0.5 ? '#ff4fd8' : '#22d3ee' });
     for (let i = 0; i < 70; i++) ambient.nightStars.push({ x: rnd() * W, y: rnd() * (GROUND_Y - 200), r: 0.6 + rnd() * 1.4, phase: rnd() * 6, speed: 1 + rnd() * 3 });
     for (let i = 0; i < 30; i++) ambient.spaceStars.push({ x: rnd() * W, y: rnd() * GROUND_Y, r: 1 + rnd() * 1.6, phase: rnd() * 6, speed: 1.5 + rnd() * 3 });
+    for (let i = 0; i < 28; i++) ambient.snowflakes.push({ x: rnd() * W, y: rnd() * GROUND_Y, vy: 36 + rnd() * 44, sway: rnd() * 6, size: 2 + Math.floor(rnd() * 3) });
+    for (let i = 0; i < 24; i++) ambient.embers.push({ x: rnd() * W, y: rnd() * GROUND_Y, vy: 45 + rnd() * 75, sway: rnd() * 6, size: 2 + Math.floor(rnd() * 3), warm: rnd() < 0.5 });
+    for (let i = 0; i < 6; i++) ambient.bats.push({ x: rnd() * W, y: 55 + rnd() * 190, speed: 45 + rnd() * 45, phase: rnd() * 6, size: 7 + rnd() * 4 });
+    for (let i = 0; i < 18; i++) ambient.sand.push({ x: rnd() * W, y: GROUND_Y - 20 - rnd() * 240, speed: 90 + rnd() * 110, len: 8 + rnd() * 14 });
   }
 
   function updateAmbient(dt, speed) {
@@ -2428,6 +2988,39 @@
       m.y += m.vy * dt;
     }
     ambient.meteors = ambient.meteors.filter((m) => m.age < m.life);
+    for (const s of ambient.snowflakes) {
+      s.x -= (speed * 0.25 - Math.sin(game.time * 1.8 + s.sway) * 18) * dt;
+      s.y += s.vy * dt;
+      if (s.y > GROUND_Y) {
+        s.y = -6;
+        s.x = rand(0, span);
+      }
+      if (s.x < -10) s.x += span + 20;
+    }
+    for (const em of ambient.embers) {
+      em.x -= (speed * 0.22 - Math.sin(game.time * 2.4 + em.sway) * 24) * dt;
+      em.y -= em.vy * dt;
+      if (em.y < -8) {
+        em.y = GROUND_Y - 4;
+        em.x = rand(0, span);
+      }
+      if (em.x < -10) em.x += span + 20;
+    }
+    for (const b of ambient.bats) {
+      b.x -= (b.speed + speed * 0.2) * dt;
+      b.y += Math.sin(game.time * 4 + b.phase) * 18 * dt;
+      if (b.x < -30) {
+        b.x = gameW + rand(20, 220);
+        b.y = rand(55, 230);
+      }
+    }
+    for (const sd of ambient.sand) {
+      sd.x -= (sd.speed + speed * 0.35) * dt;
+      if (sd.x < -30) {
+        sd.x = span + rand(10, 120);
+        sd.y = GROUND_Y - 18 - rand(0, 240);
+      }
+    }
   }
 
   // 漸層物件與繪圖環境無關，可快取重複使用，避免每幀重新建立
@@ -2823,11 +3416,228 @@
     drawLayer(layers.spaceAsteroids, GROUND_Y - 300, 0.35);
   }
 
+  function drawFlyingBirds(color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for (const b of ambient.birds) {
+      if (b.x > viewW + 20) continue;
+      const flapY = Math.sin(game.time * 10 + b.phase) * b.size * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(b.x - b.size, b.y - flapY);
+      ctx.quadraticCurveTo(b.x - b.size / 2, b.y - b.size * 0.2, b.x, b.y);
+      ctx.quadraticCurveTo(b.x + b.size / 2, b.y - b.size * 0.2, b.x + b.size, b.y - flapY);
+      ctx.stroke();
+    }
+  }
+
+  function drawSunsetScene() {
+    skyGradient([[0, '#2b1055'], [0.42, '#b83b5e'], [0.78, '#f08a5d'], [1, '#ffd166']]);
+    const sunX = Math.round(viewW * 0.5);
+    const horizonY = GROUND_Y - 108;
+    const sun = cachedGradient(`sunsetSun:${sunX}`, () => {
+      const gr = ctx.createRadialGradient(sunX, horizonY - 12, 24, sunX, horizonY - 12, 165);
+      gr.addColorStop(0, 'rgba(255, 224, 102, 0.85)');
+      gr.addColorStop(1, 'rgba(255, 120, 90, 0)');
+      return gr;
+    });
+    ctx.fillStyle = sun;
+    ctx.fillRect(sunX - 165, horizonY - 177, 330, 220);
+    ctx.fillStyle = '#ffe066';
+    pixelDisc(sunX, horizonY - 6, 56);
+    ctx.fillStyle = '#fff3bf';
+    pixelDisc(sunX, horizonY - 14, 38);
+
+    // 海平面與夕陽金色波光倒影
+    const sea = cachedGradient('sunsetSea', () => {
+      const gr = ctx.createLinearGradient(0, horizonY, 0, GROUND_Y);
+      gr.addColorStop(0, '#5e2366');
+      gr.addColorStop(0.5, '#3b1c55');
+      gr.addColorStop(1, '#1e3a5f');
+      return gr;
+    });
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, horizonY, viewW, GROUND_Y - horizonY);
+    ctx.fillStyle = 'rgba(255, 214, 102, 0.55)';
+    for (let i = 0; i < 8; i++) {
+      const wy = horizonY + 5 + i * 12;
+      const ww = Math.max(18, 96 - i * 9 + Math.sin(game.time * 3 + i) * 10);
+      const wx = sunX - ww / 2 + Math.sin(game.time * 2.2 + i * 1.3) * 8;
+      ctx.fillRect(Math.round(wx), wy, Math.round(ww), 3);
+    }
+
+    drawLayer(layers.sunsetIslands, horizonY - 120, 0.06);
+    drawFlyingBirds('#2b1055');
+    drawLayer(layers.sunsetPalms, GROUND_Y - 190, 0.28);
+    drawVignette('sunset');
+  }
+
+  function drawDesertScene() {
+    skyGradient([[0, '#c86419'], [0.5, '#f4a261'], [1, '#fae588']]);
+    const sunX = viewW >= 520 ? viewW - 125 : Math.round(viewW * 0.75);
+    const sunY = viewW >= 520 ? 92 : 118;
+    const sun = cachedGradient(`desertSun:${sunX},${sunY}`, () => {
+      const gr = ctx.createRadialGradient(sunX, sunY, 18, sunX, sunY, 145);
+      gr.addColorStop(0, 'rgba(255, 250, 210, 0.85)');
+      gr.addColorStop(1, 'rgba(255, 220, 130, 0)');
+      return gr;
+    });
+    ctx.fillStyle = sun;
+    ctx.fillRect(sunX - 145, Math.max(0, sunY - 145), 290, 290);
+    ctx.fillStyle = '#fff9db';
+    pixelDisc(sunX, sunY, 36);
+
+    drawLayer(layers.desertPyramids, GROUND_Y - 200, 0.06);
+    const heat = cachedGradient('desertHeat', () => {
+      const gr = ctx.createLinearGradient(0, GROUND_Y - 170, 0, GROUND_Y - 40);
+      gr.addColorStop(0, 'rgba(255, 232, 160, 0)');
+      gr.addColorStop(1, 'rgba(255, 224, 140, 0.45)');
+      return gr;
+    });
+    ctx.fillStyle = heat;
+    ctx.fillRect(0, GROUND_Y - 170, viewW, 130);
+    drawLayer(layers.desertDunes, GROUND_Y - 130, 0.16);
+    drawLayer(layers.desertCacti, GROUND_Y - 110, 0.34);
+    ctx.fillStyle = 'rgba(255, 243, 191, 0.55)';
+    for (const sd of ambient.sand) {
+      if (sd.x > viewW + 20) continue;
+      ctx.fillRect(Math.round(sd.x), Math.round(sd.y), Math.round(sd.len), 2);
+    }
+    drawVignette('desert');
+  }
+
+  function drawSnowScene() {
+    skyGradient([[0, '#1b4965'], [0.52, '#62b6cb'], [1, '#def3f6']]);
+    const sunX = viewW >= 520 ? 150 : Math.round(viewW * 0.28);
+    const sunY = viewW >= 520 ? 96 : 120;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    pixelDisc(sunX, sunY, 54);
+    ctx.fillStyle = '#f8fdff';
+    pixelDisc(sunX, sunY, 28);
+
+    drawLayer(layers.snowPeaks, GROUND_Y - 250, 0.05);
+    drawClouds();
+    drawLayer(layers.snowPines, GROUND_Y - 170, 0.18);
+    drawLayer(layers.snowDrifts, GROUND_Y - 68, 0.36);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    for (const s of ambient.snowflakes) {
+      if (s.x > viewW + 10) continue;
+      ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
+    }
+    drawVignette('snow');
+  }
+
+  function drawGraveyardScene() {
+    skyGradient([[0, '#0b0418'], [0.55, '#261147'], [1, '#4d1d6e']]);
+    twinkle(ambient.nightStars, '#e5dbff', 0.02);
+    const moonX = viewW >= 520 ? viewW - 155 : Math.round(viewW * 0.72);
+    const moonY = viewW >= 520 ? 104 : 126;
+    const glow = cachedGradient(`graveMoon:${moonX},${moonY}`, () => {
+      const gr = ctx.createRadialGradient(moonX, moonY, 28, moonX, moonY, 110);
+      gr.addColorStop(0, 'rgba(255, 169, 77, 0.55)');
+      gr.addColorStop(1, 'rgba(255, 107, 53, 0)');
+      return gr;
+    });
+    ctx.fillStyle = glow;
+    ctx.fillRect(moonX - 110, Math.max(0, moonY - 110), 220, 220);
+    ctx.fillStyle = '#ffb703';
+    pixelDisc(moonX, moonY, 40);
+    ctx.fillStyle = '#ffd166';
+    pixelDisc(moonX - 6, moonY - 6, 30);
+
+    drawLayer(layers.graveHills, GROUND_Y - 210, 0.07);
+    // 飛舞蝙蝠
+    ctx.strokeStyle = '#090312';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    for (const b of ambient.bats) {
+      if (b.x > viewW + 24) continue;
+      const flapY = Math.sin(game.time * 14 + b.phase) * b.size * 0.75;
+      ctx.beginPath();
+      ctx.moveTo(b.x - b.size, b.y - flapY);
+      ctx.quadraticCurveTo(b.x - b.size * 0.45, b.y - b.size * 0.45, b.x, b.y);
+      ctx.quadraticCurveTo(b.x + b.size * 0.45, b.y - b.size * 0.45, b.x + b.size, b.y - flapY);
+      ctx.stroke();
+    }
+    const mist = cachedGradient('graveMist', () => {
+      const gr = ctx.createLinearGradient(0, GROUND_Y - 150, 0, GROUND_Y);
+      gr.addColorStop(0, 'rgba(155, 93, 229, 0)');
+      gr.addColorStop(1, 'rgba(155, 93, 229, 0.34)');
+      return gr;
+    });
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, GROUND_Y - 150, viewW, 150);
+    drawLayer(layers.graveStones, GROUND_Y - 145, 0.24);
+    // 幽靈鬼火
+    for (const f of ambient.fireflies) {
+      if (f.x > viewW + 12) continue;
+      const a = (Math.sin(game.time * 3.2 + f.phase) + 1) / 2;
+      if (a < 0.2) continue;
+      ctx.fillStyle = `rgba(114, 239, 221, ${a * 0.75})`;
+      ctx.fillRect(Math.round(f.x) - 2, Math.round(f.y) - 2, 4, 4);
+    }
+    drawVignette('graveyard');
+  }
+
+  function drawVolcanoScene() {
+    skyGradient([[0, '#140507'], [0.48, '#4a0e17'], [0.82, '#9e2a2b'], [1, '#ff6b35']]);
+    drawLayer(layers.volcanoCones, GROUND_Y - 250, 0.06);
+    const lavaGlow = cachedGradient('volcanoGlow', () => {
+      const gr = ctx.createLinearGradient(0, GROUND_Y - 160, 0, GROUND_Y);
+      gr.addColorStop(0, 'rgba(255, 107, 53, 0)');
+      gr.addColorStop(1, 'rgba(255, 146, 43, 0.42)');
+      return gr;
+    });
+    ctx.fillStyle = lavaGlow;
+    ctx.fillRect(0, GROUND_Y - 160, viewW, 160);
+    drawLayer(layers.volcanoCrags, GROUND_Y - 150, 0.22);
+    for (const em of ambient.embers) {
+      if (em.x > viewW + 10) continue;
+      const a = 0.45 + 0.55 * ((Math.sin(game.time * 7 + em.sway) + 1) / 2);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = em.warm ? '#ffd166' : '#ff6b35';
+      ctx.fillRect(Math.round(em.x), Math.round(em.y), em.size, em.size);
+    }
+    ctx.globalAlpha = 1;
+    drawVignette('volcano');
+  }
+
+  function drawSkyScene() {
+    skyGradient([[0, '#1e6091'], [0.48, '#4ea8de'], [1, '#caf0f8']]);
+    // 彩虹拱橋
+    const rx = viewW * 0.5;
+    const ry = GROUND_Y - 40;
+    const rr = Math.max(220, Math.min(360, viewW * 0.62));
+    const rainbow = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93'];
+    ctx.save();
+    ctx.globalAlpha = 0.24;
+    ctx.lineWidth = 7;
+    for (let i = 0; i < rainbow.length; i++) {
+      ctx.strokeStyle = rainbow[i];
+      ctx.beginPath();
+      ctx.arc(rx, ry, rr - i * 7, Math.PI, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawLayer(layers.skyIslands, GROUND_Y - 290, 0.09);
+    drawClouds();
+    drawFlyingBirds('#ffffff');
+    drawLayer(layers.skyCloudSea, GROUND_Y - 110, 0.26);
+    drawVignette('sky');
+  }
+
   const GROUND_STYLES = {
     day: { base: '#5fae4a', stripe: '#4e9a3c', top: '#7cc95f' },
     night: { base: '#24452f', stripe: '#1c3825', top: '#3d6b45' },
     city: { base: '#1c1533', stripe: '#2a2050', top: '#22d3ee' },
     space: { base: '#6b6f8a', stripe: '#5d6079', top: '#9aa0bd' },
+    sunset: { base: '#e6b566', stripe: '#d49b4b', top: '#fff3d1' },
+    desert: { base: '#c97b32', stripe: '#ad6323', top: '#f3c677' },
+    snow: { base: '#90dbf4', stripe: '#72c3e0', top: '#ffffff' },
+    graveyard: { base: '#1e1633', stripe: '#150f26', top: '#6c46a3' },
+    volcano: { base: '#2b1114', stripe: '#47181d', top: '#ff6b35' },
+    sky: { base: '#d8e8f8', stripe: '#bcd4ec', top: '#ffd166' },
   };
 
   function drawSceneBackground(idx) {
@@ -2835,7 +3645,13 @@
     if (id === 'day') drawDayScene();
     else if (id === 'night') drawNightScene();
     else if (id === 'city') drawCityScene();
-    else drawSpaceScene();
+    else if (id === 'space') drawSpaceScene();
+    else if (id === 'sunset') drawSunsetScene();
+    else if (id === 'desert') drawDesertScene();
+    else if (id === 'snow') drawSnowScene();
+    else if (id === 'graveyard') drawGraveyardScene();
+    else if (id === 'volcano') drawVolcanoScene();
+    else drawSkyScene();
   }
 
   function drawSceneGround(idx) {
@@ -2888,6 +3704,10 @@
       ctx.fillStyle = '#ff4fd8';
       ctx.fillRect(0, GROUND_Y + GROUND_H - 4, viewW, 2);
       ctx.restore();
+    } else if (id === 'volcano') {
+      ctx.fillRect(0, GROUND_Y, viewW, 5);
+      ctx.fillStyle = '#ffd166';
+      for (let x = -tileOff; x < viewW; x += 16) ctx.fillRect(x, GROUND_Y + 1, 8, 2);
     } else {
       ctx.fillRect(0, GROUND_Y, viewW, 5);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
@@ -3030,7 +3850,11 @@
     const bx = p.x + pw / 2;
     const top = p.center - p.gap / 2;
     const bottom = p.center + p.gap / 2;
-    const st = p.laserState;
+    const st = p.laserBroken ? 'off' : p.laserState;
+    if (p.laserBroken) {
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+    }
 
     // 導軌（不具傷害）
     ctx.fillStyle = 'rgba(52, 58, 64, 0.45)';
@@ -3083,15 +3907,17 @@
       ctx.beginPath();
       ctx.arc(bx, y, nr, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = core;
+      ctx.fillStyle = p.laserBroken ? '#212529' : core;
       ctx.beginPath();
       ctx.arc(bx, y, nr * 0.55, 0, Math.PI * 2);
       ctx.fill();
     }
+    if (p.laserBroken) ctx.restore();
   }
 
   function drawObstacles() {
     for (const p of pipes) {
+      if (p.smashed) continue;
       if (p.kind === 'laser') drawLaserObstacle(p);
       else drawPipeObstacle(p);
     }
@@ -3100,6 +3926,7 @@
   function drawEnemies() {
     const r = CONFIG.enemyRadius;
     for (const e of enemies) {
+      if (e.dead) continue;
       ctx.save();
       ctx.translate(e.cx, e.y);
       // 翅膀拍動
@@ -3269,6 +4096,75 @@
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText('×2', 0, r * 0.05);
+    } else if (type === 'dash') {
+      // 雙重推進箭頭 »
+      c.lineWidth = Math.max(2, r * 0.2);
+      c.beginPath();
+      c.moveTo(-r * 0.45, -r * 0.42);
+      c.lineTo(-r * 0.02, 0);
+      c.lineTo(-r * 0.45, r * 0.42);
+      c.moveTo(r * 0.02, -r * 0.42);
+      c.lineTo(r * 0.48, 0);
+      c.lineTo(r * 0.02, r * 0.42);
+      c.stroke();
+    } else if (type === 'giant') {
+      // 蘑菇造型：白底菌柄 + 半圓菌傘與圓點
+      c.fillRect(-r * 0.22, r * 0.04, r * 0.44, r * 0.46);
+      c.beginPath();
+      c.arc(0, r * 0.08, r * 0.56, Math.PI, 0);
+      c.closePath();
+      c.fill();
+      c.fillStyle = POWERUPS.giant.color;
+      c.beginPath();
+      c.arc(-r * 0.22, -r * 0.14, r * 0.11, 0, Math.PI * 2);
+      c.arc(r * 0.2, -r * 0.18, r * 0.09, 0, Math.PI * 2);
+      c.fill();
+    } else if (type === 'tiny') {
+      // 向內縮小的四角箭頭與核心小菱形
+      c.lineWidth = Math.max(1.6, r * 0.14);
+      for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+          c.beginPath();
+          c.moveTo(sx * r * 0.52, sy * r * 0.52);
+          c.lineTo(sx * r * 0.22, sy * r * 0.22);
+          c.stroke();
+        }
+      }
+      c.beginPath();
+      c.arc(0, 0, r * 0.2, 0, Math.PI * 2);
+      c.fill();
+    } else if (type === 'bomb') {
+      // 炸彈本體 + 引線火花
+      c.fillStyle = '#212529';
+      c.beginPath();
+      c.arc(-r * 0.05, r * 0.1, r * 0.46, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.55)';
+      c.beginPath();
+      c.arc(-r * 0.2, -r * 0.05, r * 0.12, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#ffe066';
+      c.lineWidth = Math.max(1.6, r * 0.13);
+      c.beginPath();
+      c.moveTo(r * 0.18, -r * 0.22);
+      c.quadraticCurveTo(r * 0.38, -r * 0.5, r * 0.48, -r * 0.42);
+      c.stroke();
+      c.fillStyle = '#ff922b';
+      c.beginPath();
+      c.arc(r * 0.48, -r * 0.42, r * 0.16, 0, Math.PI * 2);
+      c.fill();
+    } else if (type === 'mystery') {
+      // 禮盒 + 金色十字緞帶
+      c.fillStyle = '#fff';
+      c.fillRect(-r * 0.46, -r * 0.22, r * 0.92, r * 0.72);
+      c.fillRect(-r * 0.52, -r * 0.42, r * 1.04, r * 0.22);
+      c.fillStyle = '#ffd43b';
+      c.fillRect(-r * 0.12, -r * 0.42, r * 0.24, r * 0.92);
+      c.fillRect(-r * 0.46, r * 0.04, r * 0.92, r * 0.18);
+      c.beginPath();
+      c.arc(-r * 0.16, -r * 0.48, r * 0.13, 0, Math.PI * 2);
+      c.arc(r * 0.16, -r * 0.48, r * 0.13, 0, Math.PI * 2);
+      c.fill();
     }
     c.restore();
   }
@@ -3480,7 +4376,7 @@
   }
 
   function drawGhost() {
-    const size = CONFIG.ghostSize;
+    const size = CONFIG.ghostSize * ghost.scale;
     // 地面上的影子：離地越高越小、越淡，增加景深
     const alt = clamp((GROUND_Y - ghost.y) / GROUND_Y, 0, 1);
     ctx.fillStyle = `rgba(0, 0, 0, ${0.28 * (1 - alt * 0.75)})`;
@@ -3489,6 +4385,29 @@
     ctx.fillRect(Math.round(ghost.x - sw / 2 + 4), GROUND_Y + 5, Math.max(0, sw - 8), 2);
     ctx.save();
     ctx.translate(ghost.x, ghost.y);
+
+    // 衝刺殘影與破風光錐
+    if (effects.dash > 0) {
+      ctx.fillStyle = 'rgba(56, 217, 169, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(-size * 0.45, 0, size * 0.95, size * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 243, 191, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(size * 0.12, 0, size * 0.68, -0.95, 0.95);
+      ctx.stroke();
+    }
+
+    // 巨大化霸氣光圈
+    if (effects.giant > 0) {
+      const pulse = 0.5 + 0.5 * Math.sin(game.time * 10);
+      ctx.strokeStyle = `rgba(255, 146, 43, ${0.35 + pulse * 0.35})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.64, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // 跳躍時短暫出現的光暈
     if (ghost.flapGlow > 0) {
@@ -3597,6 +4516,34 @@
     ctx.restore();
   }
 
+  function drawActionOverlays() {
+    // 衝刺全畫面速度線
+    if (effects.dash > 0) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      for (let i = 0; i < 9; i++) {
+        const y = ((i * 67 + Math.floor(game.time * 240)) % (GROUND_Y - 30)) + 15;
+        const len = 55 + (i % 3) * 35;
+        const x = viewW - (((game.time * 1100 + i * 137) % (viewW + len)));
+        ctx.fillRect(x, y, len, 2);
+      }
+      ctx.restore();
+    }
+    // 炸彈擴散衝擊波
+    if (game.shockwave) {
+      const sw = game.shockwave;
+      const r = sw.t * Math.max(viewW, H) * 0.95;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - sw.t);
+      ctx.strokeStyle = '#ffd43b';
+      ctx.lineWidth = 10 * (1 - sw.t * 0.6);
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   const FONT_ARCADE = '"FK Arcade", "FK Cubic", monospace';
   const FONT_PIXEL = '"FK Cubic", "Microsoft JhengHei", "PingFang TC", sans-serif';
   // HUD 動畫狀態：分數彈跳、金幣計數彈跳、飛向計數器的金幣
@@ -3667,6 +4614,7 @@
 
   function drawFlyCoins() {
     for (const f of hudFx.flyCoins) {
+      if (f.t < 0) continue;
       const t = f.t * f.t * (3 - 2 * f.t); // ease in-out
       const cx = f.sx + (f.sx - 40 > HUD_COIN.x ? -60 : 40);
       const cy = Math.min(f.sy, HUD_COIN.y) - 90;
@@ -3740,9 +4688,10 @@
     hudText(coinText, 48, 32, 15, 'left', '#ffcc33', FONT_ARCADE);
 
     // 目前道具：圖示 + 名稱 + 分段剩餘時間（窄螢幕限時模式下移到倒數面板下方避免重疊）
-    let y = game.mode === 'timed' && viewW < 480 ? 136 : 62;
+    let y = viewW < 480 ? (game.mode === 'timed' ? 136 : 84) : 62;
     for (const type of POWERUP_TYPES) {
       const def = POWERUPS[type];
+      if (def.instant) continue;
       const active = type === 'shield' ? effects.shield : effects[type] > 0;
       if (!active) continue;
       const blink = type !== 'shield' && effects[type] < 1.5 && Math.floor(game.time * 8) % 2 === 0;
@@ -3786,13 +4735,27 @@
 
   function render() {
     drawWithSceneFade(drawSceneBackground);
+    const shaking = game.shake > 0 && game.state === 'playing';
+    if (shaking) {
+      const mag = Math.min(6, game.shake * 24);
+      ctx.save();
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
     drawObstacles();
     drawCoins();
     drawPowerups();
     drawEnemies();
+    if (shaking) ctx.restore();
     drawWithSceneFade(drawSceneGround);
+    if (shaking) {
+      const mag = Math.min(5, game.shake * 20);
+      ctx.save();
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
     drawGhost();
     drawParticles();
+    if (shaking) ctx.restore();
+    drawActionOverlays();
     drawSlowOverlay();
     drawHUD();
     drawFlyCoins();
