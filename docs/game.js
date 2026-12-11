@@ -567,9 +567,28 @@
     };
   })();
 
+  // 觸控裝置（手機 / 平板）：關閉昂貴的 shadowBlur 發光，改用便宜的半透明疊色。
+  // 可在網址加上 ?lite=1 強制開啟（測試用）。
+  const LITE = (() => {
+    try {
+      return (
+        !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+        /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        /[?&]lite=1/.test(location.search)
+      );
+    } catch {
+      return false;
+    }
+  })();
+
+  // 音效：優先使用預先解碼的 Web Audio 緩衝（幾乎零延遲、不卡畫面）；
+  // 尚未就緒或失敗時退回 HTMLAudio（iOS 上 cloneNode().play() 會造成明顯頓挫）
   function createSound(src, volume) {
     let base = null;
     let failed = false;
+    let buffer = null;
+    let loading = false;
+    let tries = 0;
     try {
       base = new Audio(src);
       base.preload = 'auto';
@@ -580,9 +599,51 @@
     } catch {
       failed = true;
     }
+    function load() {
+      const ac = audio.ctx;
+      if (buffer || loading || !ac || tries >= 3 || typeof fetch !== 'function') return;
+      loading = true;
+      tries += 1;
+      fetch(src)
+        .then((r) => {
+          if (!r.ok) throw new Error('http');
+          return r.arrayBuffer();
+        })
+        .then(
+          (data) =>
+            new Promise((resolve, reject) => {
+              const p = ac.decodeAudioData(data, resolve, reject);
+              if (p && typeof p.then === 'function') p.then(resolve, reject);
+            }),
+        )
+        .then((b) => {
+          buffer = b;
+          loading = false;
+        })
+        .catch(() => {
+          loading = false;
+        });
+    }
     return {
+      load,
       play() {
-        if (failed || !base || !save.settings.sfx || save.settings.volume <= 0) return;
+        if (!save.settings.sfx || save.settings.volume <= 0) return;
+        const ac = audio.ctx;
+        if (buffer && ac && ac.state === 'running' && audio.sfxBus) {
+          try {
+            const node = ac.createBufferSource();
+            const gain = ac.createGain();
+            node.buffer = buffer;
+            gain.gain.value = volume;
+            node.connect(gain);
+            gain.connect(audio.sfxBus); // 主音量與音效開關由匯流排處理
+            node.start(0);
+            return;
+          } catch {
+            // 退回 HTMLAudio
+          }
+        }
+        if (failed || !base) return;
         // 複製節點，讓快速連按時音效可以重疊播放
         const node = base.cloneNode();
         node.volume = clamp(volume * save.settings.volume, 0, 1);
@@ -603,7 +664,14 @@
       if (save.settings.sfx) audio.tone(audio.sfxBus, ...args);
     };
     return {
-      unlock: audio.ensure,
+      unlock() {
+        const ac = audio.ensure();
+        if (ac) {
+          sounds.jump.load();
+          sounds.gameOver.load();
+        }
+        return ac;
+      },
       coin() {
         tone(988, 0, 0.07);
         tone(1319, 0.06, 0.14);
@@ -1998,8 +2066,13 @@
 
   function drawLayer(layer, y, factor) {
     const off = (((scene.scroll * factor) % TILE) + TILE) % TILE;
+    const sc = layer.canvas.width / TILE;
     for (let x = -off; x < viewW; x += TILE) {
-      ctx.drawImage(layer.canvas, x, y, TILE, layer.height);
+      // 只取畫面可見的那一段，避免每幀縮放整張 960 寬的大圖
+      const sx = Math.max(0, -x);
+      const sw = Math.min(TILE, viewW - x) - sx;
+      if (sw <= 0) continue;
+      ctx.drawImage(layer.canvas, sx * sc, 0, sw * sc, layer.canvas.height, x + sx, y, sw, layer.height);
     }
   }
 
@@ -2357,9 +2430,41 @@
     ambient.meteors = ambient.meteors.filter((m) => m.age < m.life);
   }
 
+  // 漸層物件與繪圖環境無關，可快取重複使用，避免每幀重新建立
+  const gradCache = new Map();
+  function cachedGradient(key, make) {
+    let g = gradCache.get(key);
+    if (!g) {
+      g = make();
+      gradCache.set(key, g);
+    }
+    return g;
+  }
+
+  // 螢火蟲光暈：預先繪製一張，之後只用 drawImage + 透明度
+  let fireflyGlow = null;
+  function getFireflyGlow() {
+    if (fireflyGlow) return fireflyGlow;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const c = document.createElement('canvas');
+    c.width = c.height = Math.round(20 * dpr);
+    const x = c.getContext('2d');
+    x.scale(dpr, dpr);
+    const g = x.createRadialGradient(10, 10, 0, 10, 10, 10);
+    g.addColorStop(0, 'rgba(216, 245, 162, 1)');
+    g.addColorStop(1, 'rgba(216, 245, 162, 0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 20, 20);
+    fireflyGlow = c;
+    return c;
+  }
+
   function skyGradient(stops) {
-    const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    stops.forEach(([p, c]) => g.addColorStop(p, c));
+    const g = cachedGradient('sky:' + stops.map((s) => s[1]).join(), () => {
+      const gr = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      stops.forEach(([p, c]) => gr.addColorStop(p, c));
+      return gr;
+    });
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, viewW, GROUND_Y);
   }
@@ -2408,9 +2513,12 @@
     // 太陽：柔光、旋轉的像素光芒與像素圓盤（窄螢幕時自動內縮避免超出右緣）
     const sunX = viewW >= 520 ? viewW - 110 : Math.round(viewW * 0.76);
     const sunY = viewW >= 520 ? 86 : 118;
-    const sun = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, 140);
-    sun.addColorStop(0, 'rgba(255, 246, 200, 0.75)');
-    sun.addColorStop(1, 'rgba(255, 246, 200, 0)');
+    const sun = cachedGradient(`sun:${sunX},${sunY}`, () => {
+      const gr = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, 140);
+      gr.addColorStop(0, 'rgba(255, 246, 200, 0.75)');
+      gr.addColorStop(1, 'rgba(255, 246, 200, 0)');
+      return gr;
+    });
     ctx.fillStyle = sun;
     ctx.fillRect(sunX - 140, Math.max(0, sunY - 140), 280, 280);
     ctx.save();
@@ -2429,9 +2537,12 @@
     pixelDisc(sunX - 6, sunY - 6, 28);
     drawLayer(layers.dayMountains, GROUND_Y - 220, 0.04);
     // 地平線霧氣
-    const haze = ctx.createLinearGradient(0, GROUND_Y - 200, 0, GROUND_Y - 60);
-    haze.addColorStop(0, 'rgba(220, 242, 250, 0)');
-    haze.addColorStop(1, 'rgba(220, 242, 250, 0.55)');
+    const haze = cachedGradient('haze', () => {
+      const gr = ctx.createLinearGradient(0, GROUND_Y - 200, 0, GROUND_Y - 60);
+      gr.addColorStop(0, 'rgba(220, 242, 250, 0)');
+      gr.addColorStop(1, 'rgba(220, 242, 250, 0.55)');
+      return gr;
+    });
     ctx.fillStyle = haze;
     ctx.fillRect(0, GROUND_Y - 200, viewW, 140);
     drawLayer(layers.dayFar, GROUND_Y - 150, 0.08);
@@ -2485,10 +2596,13 @@
     // 月亮與脈動光暈
     const moonX = viewW >= 520 ? viewW - 160 : Math.round(viewW * 0.74);
     const moonY = viewW >= 520 ? 100 : 124;
-    const glow = 70 + Math.sin(game.time * 1.2) * 6;
-    const g = ctx.createRadialGradient(moonX, moonY, 30, moonX, moonY, glow);
-    g.addColorStop(0, 'rgba(255, 249, 219, 0.45)');
-    g.addColorStop(1, 'rgba(255, 249, 219, 0)');
+    const glow = Math.round(70 + Math.sin(game.time * 1.2) * 6);
+    const g = cachedGradient(`moon:${moonX},${moonY},${glow}`, () => {
+      const gr = ctx.createRadialGradient(moonX, moonY, 30, moonX, moonY, glow);
+      gr.addColorStop(0, 'rgba(255, 249, 219, 0.45)');
+      gr.addColorStop(1, 'rgba(255, 249, 219, 0)');
+      return gr;
+    });
     ctx.fillStyle = g;
     ctx.fillRect(moonX - glow, moonY - glow, glow * 2, glow * 2);
     ctx.fillStyle = '#fbf6dc';
@@ -2497,9 +2611,12 @@
     for (const [dx, dy, r] of [[-10, -8, 8], [9, 6, 6], [-4, 14, 4], [12, -12, 4]]) pixelDisc(moonX + dx, moonY + dy, r, 2);
     drawLayer(layers.nightMountains, GROUND_Y - 260, 0.05);
     drawLayer(layers.nightFar, GROUND_Y - 240, 0.1);
-    const mist = ctx.createLinearGradient(0, GROUND_Y - 160, 0, GROUND_Y);
-    mist.addColorStop(0, 'rgba(120, 160, 210, 0)');
-    mist.addColorStop(1, 'rgba(120, 160, 210, 0.25)');
+    const mist = cachedGradient('mist', () => {
+      const gr = ctx.createLinearGradient(0, GROUND_Y - 160, 0, GROUND_Y);
+      gr.addColorStop(0, 'rgba(120, 160, 210, 0)');
+      gr.addColorStop(1, 'rgba(120, 160, 210, 0.25)');
+      return gr;
+    });
     ctx.fillStyle = mist;
     ctx.fillRect(0, GROUND_Y - 160, viewW, 160);
     drawLayer(layers.nightNear, GROUND_Y - 180, 0.25);
@@ -2508,11 +2625,9 @@
       if (f.x > viewW + 12) continue;
       const a = (Math.sin(game.time * 3 + f.phase) + 1) / 2;
       if (a < 0.15) continue;
-      const fg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 10);
-      fg.addColorStop(0, `rgba(216, 245, 162, ${a})`);
-      fg.addColorStop(1, 'rgba(216, 245, 162, 0)');
-      ctx.fillStyle = fg;
-      ctx.fillRect(f.x - 10, f.y - 10, 20, 20);
+      ctx.globalAlpha = a;
+      ctx.drawImage(getFireflyGlow(), f.x - 10, f.y - 10, 20, 20);
+      ctx.globalAlpha = 1;
       ctx.fillStyle = `rgba(240, 255, 200, ${a})`;
       ctx.fillRect(Math.round(f.x) - 1, Math.round(f.y) - 1, 2, 2);
     }
@@ -2552,11 +2667,17 @@
     for (const car of ambient.cars) {
       if (car.x > viewW + 60 || car.x < -60) continue;
       const dir = Math.sign(car.speed);
-      const tail = ctx.createLinearGradient(car.x, 0, car.x - dir * 50, 0);
-      tail.addColorStop(0, car.color);
-      tail.addColorStop(1, 'rgba(0,0,0,0)');
+      const tail = cachedGradient(`tail:${car.color}:${dir}`, () => {
+        const gr = ctx.createLinearGradient(0, 0, -dir * 50, 0);
+        gr.addColorStop(0, car.color);
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        return gr;
+      });
+      ctx.save();
+      ctx.translate(car.x, 0);
       ctx.fillStyle = tail;
-      ctx.fillRect(Math.min(car.x, car.x - dir * 50), car.y - 1.5, 50, 3);
+      ctx.fillRect(Math.min(0, -dir * 50), car.y - 1.5, 50, 3);
+      ctx.restore();
       ctx.fillStyle = '#fff';
       ctx.fillRect(car.x - 2, car.y - 2, 4, 4);
     }
@@ -2573,10 +2694,19 @@
           ctx.save();
           ctx.globalAlpha *= flicker ? 1 : 0.25;
           ctx.strokeStyle = b.hue;
-          ctx.shadowColor = b.hue;
-          ctx.shadowBlur = 12;
-          ctx.lineWidth = 3;
           roundRect(ctx, x + b.w * 0.18, baseY + b.top + 14, b.w * 0.64, 16, 5);
+          if (LITE) {
+            // 以較粗的半透明描邊取代模糊發光
+            const a0 = ctx.globalAlpha;
+            ctx.globalAlpha = a0 * 0.28;
+            ctx.lineWidth = 9;
+            ctx.stroke();
+            ctx.globalAlpha = a0;
+          } else {
+            ctx.shadowColor = b.hue;
+            ctx.shadowBlur = 12;
+          }
+          ctx.lineWidth = 3;
           ctx.stroke();
           ctx.restore();
         }
@@ -2619,9 +2749,12 @@
     ctx.beginPath();
     ctx.ellipse(0, 0, r * 1.8, r * 0.45, 0, Math.PI, Math.PI * 2); // 後半圈
     ctx.stroke();
-    const g = ctx.createRadialGradient(-r * 0.4, -r * 0.4, r * 0.1, 0, 0, r);
-    g.addColorStop(0, '#ffc078');
-    g.addColorStop(1, '#a6517a');
+    const g = cachedGradient(`planet:${r}`, () => {
+      const gr = ctx.createRadialGradient(-r * 0.4, -r * 0.4, r * 0.1, 0, 0, r);
+      gr.addColorStop(0, '#ffc078');
+      gr.addColorStop(1, '#a6517a');
+      return gr;
+    });
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -2648,20 +2781,30 @@
     twinkle(ambient.spaceStars, '#ffffff', 0.1);
     const px = viewW + 160 - ((scene.scroll * 0.05 + 300) % (viewW + 320));
     // 行星大氣光暈
-    const atm = ctx.createRadialGradient(px, 150, 40, px, 150, 90);
-    atm.addColorStop(0, 'rgba(255, 170, 120, 0.35)');
-    atm.addColorStop(1, 'rgba(255, 170, 120, 0)');
-    ctx.fillStyle = atm;
-    ctx.fillRect(px - 90, 60, 180, 180);
+    ctx.save();
+    ctx.translate(px, 150);
+    ctx.fillStyle = cachedGradient('atm', () => {
+      const gr = ctx.createRadialGradient(0, 0, 40, 0, 0, 90);
+      gr.addColorStop(0, 'rgba(255, 170, 120, 0.35)');
+      gr.addColorStop(1, 'rgba(255, 170, 120, 0)');
+      return gr;
+    });
+    ctx.fillRect(-90, -90, 180, 180);
+    ctx.restore();
     drawRingedPlanet(px, 150, 44, -0.25 + Math.sin(game.time * 0.4) * 0.06);
     const mx = viewW + 60 - ((scene.scroll * 0.09 + 650) % (viewW + 120));
-    const mg = ctx.createRadialGradient(mx - 6, 374, 2, mx, 380, 20);
-    mg.addColorStop(0, '#96f2d7');
-    mg.addColorStop(1, '#1c7ed6');
-    ctx.fillStyle = mg;
+    ctx.save();
+    ctx.translate(mx, 380);
+    ctx.fillStyle = cachedGradient('smallplanet', () => {
+      const gr = ctx.createRadialGradient(-6, -6, 2, 0, 0, 20);
+      gr.addColorStop(0, '#96f2d7');
+      gr.addColorStop(1, '#1c7ed6');
+      return gr;
+    });
     ctx.beginPath();
-    ctx.arc(mx, 380, 20, 0, Math.PI * 2);
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
     // 流星
     for (const m of ambient.meteors) {
       const a = 1 - m.age / m.life;
@@ -2733,8 +2876,14 @@
     ctx.fillStyle = s.top;
     if (id === 'city') {
       ctx.save();
-      ctx.shadowColor = s.top;
-      ctx.shadowBlur = 10;
+      if (LITE) {
+        ctx.globalAlpha = 0.3;
+        ctx.fillRect(0, GROUND_Y - 4, viewW, 11);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.shadowColor = s.top;
+        ctx.shadowBlur = 10;
+      }
       ctx.fillRect(0, GROUND_Y, viewW, 3);
       ctx.fillStyle = '#ff4fd8';
       ctx.fillRect(0, GROUND_Y + GROUND_H - 4, viewW, 2);
@@ -2890,10 +3039,16 @@
 
     if (st === 'on') {
       ctx.save();
-      ctx.shadowColor = '#ff2d2d';
-      ctx.shadowBlur = 18;
+      if (!LITE) {
+        ctx.shadowColor = '#ff2d2d';
+        ctx.shadowBlur = 18;
+      }
       const wob = bw + Math.sin(game.time * 40) * 1.5;
       for (const [y0, y1] of [[hh, top - nr], [bottom + nr, GROUND_Y - hh]]) {
+        if (LITE) {
+          ctx.fillStyle = 'rgba(255, 45, 45, 0.25)';
+          ctx.fillRect(bx - wob / 2 - 5, y0, wob + 10, y1 - y0);
+        }
         ctx.fillStyle = 'rgba(255, 45, 45, 0.85)';
         ctx.fillRect(bx - wob / 2, y0, wob, y1 - y0);
         ctx.fillStyle = '#fff5f5';
@@ -2963,9 +3118,12 @@
         ctx.fill();
         ctx.restore();
       }
-      const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r);
-      g.addColorStop(0, '#e599f7');
-      g.addColorStop(1, '#862e9c');
+      const g = cachedGradient(`enemy:${r}`, () => {
+        const gr = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r);
+        gr.addColorStop(0, '#e599f7');
+        gr.addColorStop(1, '#862e9c');
+        return gr;
+      });
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -3119,10 +3277,13 @@
     const color = POWERUPS[type].color;
     c.save();
     c.translate(x, y);
-    const g = c.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.25, color);
-    g.addColorStop(1, color);
+    const g = cachedGradient(`badge:${color}:${r}`, () => {
+      const gr = c.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+      gr.addColorStop(0, '#ffffff');
+      gr.addColorStop(0.25, color);
+      gr.addColorStop(1, color);
+      return gr;
+    });
     c.fillStyle = g;
     c.beginPath();
     c.arc(0, 0, r, 0, Math.PI * 2);
@@ -3144,9 +3305,11 @@
       ctx.arc(p.x, p.y, CONFIG.powerupRadius + pulse * 14, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.shadowColor = 'rgba(0,0,0,0.25)';
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetY = 3;
+      if (!LITE) {
+        ctx.shadowColor = 'rgba(0,0,0,0.25)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 3;
+      }
       drawPowerupBadge(ctx, p.type, p.x, p.y, CONFIG.powerupRadius);
       ctx.shadowColor = 'transparent';
     }
@@ -3213,8 +3376,10 @@
     } else if (type === 'halo') {
       c.strokeStyle = '#fcc419';
       c.lineWidth = 3;
-      c.shadowColor = 'rgba(252,196,25,0.8)';
-      c.shadowBlur = 8;
+      if (!LITE) {
+        c.shadowColor = 'rgba(252,196,25,0.8)';
+        c.shadowBlur = 8;
+      }
       c.beginPath();
       c.ellipse(0, top - 6, w * 0.3, 4.5, 0, 0, Math.PI * 2);
       c.stroke();
@@ -3256,8 +3421,10 @@
     } else if (type === 'visor') {
       // 霓虹護目鏡
       const vy = -h * 0.16;
-      c.shadowColor = 'rgba(77, 232, 255, 0.9)';
-      c.shadowBlur = 8;
+      if (!LITE) {
+        c.shadowColor = 'rgba(77, 232, 255, 0.9)';
+        c.shadowBlur = 8;
+      }
       c.fillStyle = '#0b1030';
       c.fillRect(-w * 0.36, vy - 5, w * 0.72, 10);
       c.fillStyle = '#4de8ff';
@@ -3348,9 +3515,11 @@
     // 拍動時輕微壓扁伸展
     const squash = 1 + ghost.flapGlow * 0.12;
     ctx.scale(1 / squash, squash);
-    ctx.shadowColor = 'rgba(0, 40, 80, 0.3)';
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 4;
+    if (!LITE) {
+      ctx.shadowColor = 'rgba(0, 40, 80, 0.3)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 4;
+    }
     // 護盾破裂後的無敵時間閃爍
     if (effects.invuln > 0 && Math.floor(game.time * 14) % 2 === 0) ctx.globalAlpha = 0.35;
     drawCharacter(ctx, save.selected, size);
@@ -3415,11 +3584,17 @@
   function drawSlowOverlay() {
     const k = (1 - game.worldScale) / (1 - CONFIG.slowFactor);
     if (k <= 0.01) return;
-    const g = ctx.createRadialGradient(viewW / 2, H / 2, H * 0.3, viewW / 2, H / 2, Math.max(viewW, H) * 0.85);
-    g.addColorStop(0, 'rgba(121, 80, 242, 0)');
-    g.addColorStop(1, `rgba(121, 80, 242, ${0.28 * k})`);
+    const g = cachedGradient(`slow:${viewW}`, () => {
+      const gr = ctx.createRadialGradient(viewW / 2, H / 2, H * 0.3, viewW / 2, H / 2, Math.max(viewW, H) * 0.85);
+      gr.addColorStop(0, 'rgba(121, 80, 242, 0)');
+      gr.addColorStop(1, 'rgba(121, 80, 242, 0.28)');
+      return gr;
+    });
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, k);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, viewW, H);
+    ctx.restore();
   }
 
   const FONT_ARCADE = '"FK Arcade", "FK Cubic", monospace';
