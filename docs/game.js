@@ -59,6 +59,10 @@
     movingAmpMax: 70,
     movingSpeed: 1.6, // rad/s
     movingGapBonus: 16, // 移動管道額外加寬的開口
+    crystalGapBonus: 22, // 水晶呼吸管基準加寬，收合到最窄時仍保證寬裕可過
+    crystalAmp: 28, // 水晶管單邊呼吸伸縮幅度（總開口變化 ±28px）
+    crystalSpeed: 2.0, // rad/s
+    ringRadius: 44, // 霓虹光環加分判定半徑
     spikeLen: 14, // 尖刺長度（開口會加寬 2 倍尖刺長度，淨通道不變）
     spikeCount: 5,
     laserBeamW: 10,
@@ -738,6 +742,9 @@
         tone(320, 0.04, 0.24, { type: 'square', vol: 0.08, to: 70 });
         tone(760, 0.1, 0.18, { type: 'triangle', vol: 0.09, to: 120 });
       },
+      ring() {
+        [587, 880, 1175, 1568].forEach((f, i) => tone(f, i * 0.055, 0.16, { type: 'triangle', vol: 0.12 }));
+      },
       click() {
         tone(880, 0, 0.05, { type: 'triangle', vol: 0.08 });
       },
@@ -938,12 +945,17 @@
     Math.min(CONFIG.maxMaxShift, CONFIG.baseMaxShift + s * CONFIG.shiftPerPoint) / Math.max(1, game.diff.speed);
   const kindScore = (s) => s + game.diff.kindShift;
 
-  // 隨分數逐步加入特殊障礙物，比例也逐漸提高
+  const RARE_PIPE_STYLES = ['sakura', 'amethyst', 'royal'];
+
+  // 隨分數逐步加入特殊與獎勵型水管，比例也逐漸提高
   function chooseKind(score) {
     const weights = [['pipe', 1]];
-    if (score >= 4) weights.push(['moving', Math.min(0.5, 0.15 + (score - 4) * 0.02)]);
-    if (score >= 8) weights.push(['spike', Math.min(0.4, 0.12 + (score - 8) * 0.015)]);
-    if (score >= 12) weights.push(['laser', Math.min(0.4, 0.12 + (score - 12) * 0.015)]);
+    if (score >= 2) weights.push(['gold', 0.16]);
+    if (score >= 3) weights.push(['ring', Math.min(0.32, 0.14 + (score - 3) * 0.01)]);
+    if (score >= 4) weights.push(['moving', Math.min(0.46, 0.14 + (score - 4) * 0.018)]);
+    if (score >= 6) weights.push(['crystal', Math.min(0.38, 0.14 + (score - 6) * 0.015)]);
+    if (score >= 8) weights.push(['spike', Math.min(0.38, 0.12 + (score - 8) * 0.014)]);
+    if (score >= 12) weights.push(['laser', Math.min(0.36, 0.12 + (score - 12) * 0.014)]);
     let total = 0;
     for (const [, w] of weights) total += w;
     let r = Math.random() * total;
@@ -954,9 +966,11 @@
     return 'pipe';
   }
 
-  // 特殊障礙物會補償自身占用的空間，讓淨通道始終不小於 gapFor()
+  // 特殊障礙物會補償自身占用的空間，讓淨通道始終安全可過
   function gapForKind(kind, baseGap) {
     if (kind === 'moving') return baseGap + CONFIG.movingGapBonus;
+    if (kind === 'crystal') return baseGap + CONFIG.crystalGapBonus;
+    if (kind === 'ring') return baseGap + 12;
     if (kind === 'spike') return baseGap + CONFIG.spikeLen * 2;
     return baseGap;
   }
@@ -985,20 +999,34 @@
       const shift = Math.max(40, maxShiftFor(game.score) - (prev.amp || 0) - amp);
       center = clamp(clamp(center, prevBase - shift, prevBase + shift), minC, maxC);
     }
+    // 普通水管預設使用當前場景專屬主題造型；約 24% 機率隨機穿插稀有華麗造型（櫻花藤、紫水晶、翡翠皇家）
+    const sceneId = SCENES[scene.cur] ? SCENES[scene.cur].id : 'day';
+    const style =
+      kind === 'pipe'
+        ? Math.random() < 0.24
+          ? RARE_PIPE_STYLES[Math.floor(Math.random() * RARE_PIPE_STYLES.length)]
+          : sceneId
+        : kind;
     const pipe = {
       kind,
+      style,
+      decoSeed: Math.floor(rand(1, 9999)),
       x,
       gap,
+      baseGap: gap,
       amp,
       center,
       baseCenter: center,
       passed: false,
+      ringTaken: false,
+      ringPop: 0,
       t: 0,
       phase: rand(0, Math.PI * 2),
       laserOffset: rand(0, CONFIG.laserOff + CONFIG.laserWarn + CONFIG.laserOn),
       laserState: 'off',
     };
     if (kind === 'moving') pipe.center = center + Math.sin(pipe.phase) * amp;
+    if (kind === 'crystal') pipe.gap = gap + Math.sin(pipe.phase) * CONFIG.crystalAmp;
     if (kind === 'laser') pipe.laserState = laserStateOf(pipe);
     pipes.push(pipe);
     if (prev) spawnPickups(prev, pipe);
@@ -1053,8 +1081,8 @@
         addCoin(p.x, p.y);
       }
     }
-    // 移動管道的開口會移動，不放固定金幣，避免引誘玩家撞上
-    if (pipe.kind !== 'moving' && Math.random() < CONFIG.gapCoinChance) addCoin(pipe.x + CONFIG.pipeWidth / 2, c2);
+    // 移動管道的開口會移動、光環管中央已有霓虹光環，不重疊放固定金幣
+    if (pipe.kind !== 'moving' && pipe.kind !== 'ring' && Math.random() < CONFIG.gapCoinChance) addCoin(pipe.x + CONFIG.pipeWidth / 2, c2);
   }
 
   function addCoin(x, y) {
@@ -1847,10 +1875,12 @@
 
   function smashPipe(p) {
     p.smashed = true;
+    const basePass = p.kind === 'gold' ? 2 : 1;
     let pts = 1;
     if (!p.passed) {
       p.passed = true;
-      pts += effects.double > 0 ? 2 : 1;
+      pts += effects.double > 0 ? basePass * 2 : basePass;
+      if (p.kind === 'gold') grantBonusCoins(3, p.x + CONFIG.pipeWidth / 2, clamp(ghost.y, 60, GROUND_Y - 60));
     } else if (effects.double > 0) {
       pts = 2;
     }
@@ -1860,7 +1890,7 @@
     checkAchievements();
     const cx = p.x + CONFIG.pipeWidth / 2;
     const cy = clamp(ghost.y, 60, GROUND_Y - 60);
-    const pal = PIPE_PALETTES[p.kind] || PIPE_PALETTES.pipe;
+    const pal = getPipePalette(p);
     for (let i = 0; i < 18; i++) {
       addParticle({
         x: cx + rand(-22, 22),
@@ -1998,6 +2028,10 @@
     p.t = (p.t || 0) + dt * Math.min(1, game.worldScale);
     if (p.kind === 'moving') {
       p.center = p.baseCenter + Math.sin(p.t * CONFIG.movingSpeed + p.phase) * p.amp;
+    } else if (p.kind === 'crystal') {
+      p.gap = (p.baseGap || p.gap) + Math.sin(p.t * CONFIG.crystalSpeed + p.phase) * CONFIG.crystalAmp;
+    } else if (p.kind === 'ring') {
+      if (p.ringTaken && p.ringPop < 1) p.ringPop = Math.min(1, p.ringPop + dt * 3.2);
     } else if (p.kind === 'laser') {
       if (p.laserBroken) {
         p.laserState = 'off';
@@ -2152,11 +2186,33 @@
     for (const p of pipes) {
       p.x -= speed * dt;
       updateObstacle(p, dt);
+      // 霓虹光環水管：從開口中央能量環穿過時觸發炫彩加分
+      if (p.kind === 'ring' && !p.smashed && !p.ringTaken) {
+        const bx = p.x + CONFIG.pipeWidth / 2;
+        if (Math.abs(ghost.x - bx) < 26 && Math.abs(ghost.y - p.center) < CONFIG.ringRadius + ghostHitRadius() * 0.4) {
+          p.ringTaken = true;
+          const bonus = effects.double > 0 ? 4 : 2;
+          game.score += bonus;
+          effects.invuln = Math.max(effects.invuln, 0.65);
+          for (const col of ['#4de8ff', '#ff5ec8', '#ffd43b', '#69db7c']) burst(bx, p.center, col, 6, 210);
+          floatText(bx, p.center - 28, `穿環 +${bonus}！`, '#4de8ff', 24);
+          sfx.ring();
+          updateScoreUI();
+          checkAchievements();
+        }
+      }
       if (!p.passed && p.x + CONFIG.pipeWidth < ghost.x - ghostHitRadius()) {
         p.passed = true;
-        const points = effects.double > 0 ? 2 : 1;
-        game.score += points;
-        if (points > 1) floatText(ghost.x, ghost.y - 34, '+2', '#f59f00', 22);
+        if (p.kind === 'gold') {
+          const points = effects.double > 0 ? 4 : 2;
+          game.score += points;
+          grantBonusCoins(3, ghost.x, ghost.y);
+          floatText(ghost.x, ghost.y - 36, `黃金管 +${points}分 +3幣！`, '#ffd43b', 22);
+        } else {
+          const points = effects.double > 0 ? 2 : 1;
+          game.score += points;
+          if (points > 1) floatText(ghost.x, ghost.y - 34, '+2', '#f59f00', 22);
+        }
         updateScoreUI();
         checkAchievements();
       }
@@ -4689,13 +4745,383 @@
   // 繪製：障礙物
   // ---------------------------------------------------------------------------
   const PIPE_PALETTES = {
-    pipe: { dark: '#2f9e44', light: '#6ad46a', edge: '#1d6b2c', cap: '#2b8a3e' },
-    moving: { dark: '#0ca678', light: '#5ee6c0', edge: '#087f5b', cap: '#099268' },
-    spike: { dark: '#6c757d', light: '#ced4da', edge: '#495057', cap: '#5c636a' },
+    // 10 大場景專屬主題配色
+    day: { dark: '#2f9e44', light: '#6ad46a', edge: '#1b5e28', cap: '#2b8a3e', rim: '#081c0f' },
+    night: { dark: '#1c5d59', light: '#52b7ae', edge: '#103838', cap: '#174d4b', rim: '#071a1c' },
+    city: { dark: '#231e5c', light: '#483fa3', edge: '#130f38', cap: '#2c2572', rim: '#090620' },
+    space: { dark: '#2d375e', light: '#6476b8', edge: '#19203a', cap: '#384473', rim: '#0b0e1c' },
+    sunset: { dark: '#c85232', light: '#ff9b6a', edge: '#852e19', cap: '#b54426', rim: '#2e0d07' },
+    desert: { dark: '#c78328', light: '#f4c266', edge: '#875112', cap: '#b06d1c', rim: '#381e05' },
+    snow: { dark: '#398aa8', light: '#9be7f7', edge: '#215870', cap: '#2e7694', rim: '#0d2938' },
+    graveyard: { dark: '#3e2460', light: '#7b52ab', edge: '#23123b', cap: '#321c4f', rim: '#11071f' },
+    volcano: { dark: '#33161b', light: '#5c2830', edge: '#1c090c', cap: '#421b21', rim: '#0f0305' },
+    sky: { dark: '#b8cde3', light: '#f8fcff', edge: '#7d98b5', cap: '#d5e5f5', rim: '#3c536e' },
+    // 3 種隨機穿插的稀有華麗造型
+    sakura: { dark: '#cf3872', light: '#ff9ebb', edge: '#8c1d48', cap: '#bd2b63', rim: '#38081c' },
+    amethyst: { dark: '#6741d9', light: '#c0a6ff', edge: '#3f2294', cap: '#5a36c7', rim: '#1a0b45' },
+    royal: { dark: '#097d5c', light: '#48e5b5', edge: '#054d38', cap: '#086b4e', rim: '#032419' },
+    // 特殊與獎勵型水管配色
+    pipe: { dark: '#2f9e44', light: '#6ad46a', edge: '#1d6b2c', cap: '#2b8a3e', rim: '#081c0f' },
+    gold: { dark: '#d97706', light: '#fde047', edge: '#92400e', cap: '#b45309', rim: '#3b1603' },
+    ring: { dark: '#364fc7', light: '#91a7ff', edge: '#1e2f85', cap: '#3b5bdb', rim: '#0d1542' },
+    crystal: { dark: '#5f3dc4', light: '#d0bfff', edge: '#361f7a', cap: '#5232ad', rim: '#170a3b' },
+    moving: { dark: '#0ca678', light: '#5ee6c0', edge: '#087f5b', cap: '#099268', rim: '#04261c' },
+    spike: { dark: '#6c757d', light: '#dee2e6', edge: '#495057', cap: '#5c636a', rim: '#1b1f22' },
   };
 
-  // 像素風格的管道：分段色帶（不用平滑漸層）、高光條、深色外框
-  function drawPipeSegment(x, y, w, h, pal) {
+  function getPipePalette(p) {
+    return PIPE_PALETTES[p.style] || PIPE_PALETTES[p.kind] || PIPE_PALETTES.pipe;
+  }
+
+  function drawMiniFlower(x, y, petalCol, centerCol = '#fff3bf') {
+    ctx.fillStyle = petalCol;
+    ctx.fillRect(x - 4, y - 1.5, 8, 3);
+    ctx.fillRect(x - 1.5, y - 4, 3, 8);
+    ctx.fillStyle = centerCol;
+    ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  }
+
+  function drawMiniGem(x, y, r, fillCol, hiCol = '#ffffff') {
+    ctx.fillStyle = fillCol;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - r, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = hiCol;
+    ctx.fillRect(x - r * 0.35, y - r * 0.45, r * 0.5, r * 0.5);
+  }
+
+  function drawMiniGear(cx, cy, r, angle, col, holeCol) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.fillStyle = col;
+    for (let i = 0; i < 6; i++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.fillRect(-2, -r - 2.5, 4, r * 2 + 5);
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = holeCol;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 管身主題裝飾（自動裁切在管身內部，短管也不會溢出）
+  function drawShaftDecor(p, x, y, w, h, style, isTop) {
+    if (h < 14) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 3, y, w - 6, h);
+    ctx.clip();
+
+    if (style === 'day' || style === 'sakura') {
+      // 纏繞藤蔓、葉片與小花
+      const vineCol = style === 'sakura' ? '#7a1c40' : '#185c26';
+      const leafCol = style === 'sakura' ? '#ffb3c6' : '#8ce99a';
+      const flwA = style === 'sakura' ? '#ffe5ec' : '#ff8fab';
+      const flwB = style === 'sakura' ? '#ff8fab' : '#ffd43b';
+      ctx.strokeStyle = vineCol;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let yy = y - 6; yy <= y + h + 6; yy += 8) {
+        const vx = x + w * 0.5 + Math.sin((yy + p.decoSeed) * 0.055) * (w * 0.3);
+        if (yy === y - 6) ctx.moveTo(vx, yy);
+        else ctx.lineTo(vx, yy);
+      }
+      ctx.stroke();
+      for (let yy = y + 18; yy < y + h - 12; yy += 38) {
+        const vx = x + w * 0.5 + Math.sin((yy + p.decoSeed) * 0.055) * (w * 0.3);
+        ctx.fillStyle = leafCol;
+        ctx.beginPath();
+        ctx.ellipse(vx + 7, yy - 4, 5, 2.5, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        drawMiniFlower(vx, yy, (Math.floor(yy) + p.decoSeed) % 2 === 0 ? flwA : flwB);
+      }
+    } else if (style === 'night') {
+      // 螢光藤蔓與夜光小蘑菇
+      ctx.strokeStyle = '#0c3333';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let yy = y; yy <= y + h; yy += 10) {
+        const vx = x + w * 0.52 + Math.cos((yy + p.decoSeed) * 0.05) * (w * 0.28);
+        if (yy === y) ctx.moveTo(vx, yy);
+        else ctx.lineTo(vx, yy);
+      }
+      ctx.stroke();
+      for (let yy = y + 24; yy < y + h - 14; yy += 44) {
+        const mx = x + 16 + ((Math.floor(yy) + p.decoSeed) % 2) * (w - 32);
+        ctx.fillStyle = '#e9fac8';
+        ctx.fillRect(mx - 1.5, yy, 3, 5);
+        ctx.fillStyle = '#63e6be';
+        ctx.beginPath();
+        ctx.arc(mx, yy, 5.5, Math.PI, 0);
+        ctx.fill();
+      }
+    } else if (style === 'city') {
+      // 賽博霓虹電路燈條
+      ctx.fillStyle = 'rgba(10, 8, 32, 0.55)';
+      for (let yy = y + 20; yy < y + h - 8; yy += 32) ctx.fillRect(x + 4, yy, w - 8, 3);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(x + 11, y, 3, h);
+      ctx.fillStyle = '#ff4fd8';
+      ctx.fillRect(x + w - 15, y, 3, h);
+      for (let yy = y + 14; yy < y + h - 12; yy += 32) {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(x + 10, yy, 5, 5);
+      }
+    } else if (style === 'space') {
+      // 星際能量視窗與艙壁橫縫
+      ctx.fillStyle = 'rgba(12, 16, 36, 0.55)';
+      for (let yy = y + 26; yy < y + h - 8; yy += 36) ctx.fillRect(x + 4, yy, w - 8, 4);
+      for (let yy = y + 10; yy < y + h - 22; yy += 36) {
+        ctx.fillStyle = '#1b2447';
+        ctx.fillRect(x + w * 0.5 - 7, yy, 14, 16);
+        ctx.fillStyle = '#4de8ff';
+        ctx.fillRect(x + w * 0.5 - 4, yy + 3, 8, 10);
+      }
+    } else if (style === 'sunset') {
+      // 熱帶竹節環與小貝殼點綴
+      for (let yy = y + 26; yy < y + h - 10; yy += 34) {
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(x + 4, yy, w - 8, 4);
+        ctx.fillStyle = '#852e19';
+        ctx.fillRect(x + 4, yy + 4, w - 8, 2);
+      }
+    } else if (style === 'desert') {
+      // 古埃及青金石金邊橫帶與聖書體象形刻紋
+      for (let yy = y + 28; yy < y + h - 16; yy += 52) {
+        ctx.fillStyle = '#1d4e89';
+        ctx.fillRect(x + 4, yy, w - 8, 8);
+        ctx.fillStyle = '#ffe066';
+        ctx.fillRect(x + 4, yy - 2, w - 8, 2);
+        ctx.fillRect(x + 4, yy + 8, w - 8, 2);
+      }
+      ctx.fillStyle = 'rgba(110, 56, 12, 0.55)';
+      const cx = Math.round(x + w * 0.54);
+      for (let yy = y + 10; yy < y + h - 10; yy += 13) {
+        if ((Math.floor(yy) % 3) === 0) {
+          ctx.fillRect(cx - 5, yy, 10, 3);
+        } else {
+          ctx.fillRect(cx - 4, yy, 3, 5);
+          ctx.fillRect(cx + 2, yy + 1, 4, 3);
+        }
+      }
+    } else if (style === 'snow') {
+      // 冰晶斜切折射紋與霜花
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.lineWidth = 3;
+      for (let yy = y - 20; yy < y + h + 20; yy += 36) {
+        ctx.beginPath();
+        ctx.moveTo(x + 6, yy + 18);
+        ctx.lineTo(x + w - 8, yy);
+        ctx.stroke();
+      }
+    } else if (style === 'graveyard') {
+      // 古石磚縫與橘光神秘符文
+      ctx.fillStyle = 'rgba(15, 6, 28, 0.45)';
+      let row = 0;
+      for (let yy = y + 18; yy < y + h; yy += 22) {
+        ctx.fillRect(x + 4, yy, w - 8, 2);
+        const jx = x + (row % 2 === 0 ? 24 : 46);
+        ctx.fillRect(jx, yy - 22, 2, 22);
+        row += 1;
+      }
+      ctx.fillStyle = 'rgba(255, 169, 77, 0.78)';
+      for (let yy = y + 28; yy < y + h - 18; yy += 54) {
+        drawMiniGem(x + w * 0.5, yy, 4.5, '#ff922b', '#fff3bf');
+      }
+    } else if (style === 'volcano') {
+      // 黑曜石發紅熔岩裂縫
+      ctx.strokeStyle = '#ff5400';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      for (let yy = y + 6; yy < y + h - 6; yy += 34) {
+        ctx.moveTo(x + 14, yy);
+        ctx.lineTo(x + w * 0.52, yy + 12);
+        ctx.lineTo(x + w - 14, yy + 6);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else if (style === 'sky') {
+      // 古希臘白玉神殿凹槽柱紋與金環
+      ctx.fillStyle = 'rgba(115, 148, 181, 0.38)';
+      for (const gx of [12, 24, 36, 48, 58]) ctx.fillRect(x + gx, y + 4, 3, h - 8);
+      if (h > 44) {
+        const gy = isTop ? y + h - 10 : y + 4;
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(x + 4, gy, w - 8, 5);
+      }
+    } else if (style === 'amethyst' || style === 'crystal') {
+      // 水晶切面稜線與閃爍寶石
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 2;
+      for (let yy = y + 12; yy < y + h - 12; yy += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x + 10, yy);
+        ctx.lineTo(x + w * 0.5, yy + 14);
+        ctx.lineTo(x + w - 10, yy);
+        ctx.stroke();
+        drawMiniGem(x + w * 0.5, yy + 22, 4.5, '#4de8ff');
+      }
+    } else if (style === 'gold' || style === 'royal') {
+      // 黃金皇家雕花斜光與紅藍寶石鑲嵌
+      const bandCol = style === 'gold' ? '#fff3bf' : '#ffd166';
+      const gemA = style === 'gold' ? '#ff4d6d' : '#ff6b6b';
+      const gemB = '#4de8ff';
+      for (let yy = y + 22; yy < y + h - 16; yy += 40) {
+        ctx.fillStyle = bandCol;
+        ctx.fillRect(x + 4, yy, w - 8, 4);
+        drawMiniGem(x + w * 0.5, yy + 2, 5.5, (Math.floor(yy) % 2 === 0) ? gemA : gemB);
+      }
+    } else if (style === 'ring') {
+      // 霓虹彩虹飾帶
+      const cols = ['#ff5ec8', '#ffd43b', '#4de8ff'];
+      for (let yy = y + 24, i = 0; yy < y + h - 12; yy += 38, i++) {
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.fillRect(x + 4, yy, w - 8, 3.5);
+      }
+    } else if (style === 'spike' || style === 'moving') {
+      // 工業裝甲接縫與雙排鉚釘
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+      for (let yy = y + 28; yy < y + h - 8; yy += 36) ctx.fillRect(x + 4, yy, w - 8, 2.5);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      for (let yy = y + 14; yy < y + h - 10; yy += 24) {
+        ctx.fillRect(x + 8, yy, 3, 3);
+        ctx.fillRect(x + w - 11, yy, 3, 3);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // 管口環圈（Cap）專屬立體裝飾
+  function drawCapDecor(p, x, y, w, h, style, isTop) {
+    if (style === 'day' || style === 'sakura') {
+      const flw = style === 'sakura' ? '#ffe5ec' : '#ffd43b';
+      const flw2 = '#ff8fab';
+      drawMiniFlower(x + 14, y + h * 0.5, flw);
+      drawMiniFlower(x + w - 15, y + h * 0.5, flw2);
+    } else if (style === 'night') {
+      // 管口發光青苔
+      ctx.fillStyle = '#63e6be';
+      const my = isTop ? y + h - 4 : y + 1;
+      for (let mx = x + 8; mx < x + w - 12; mx += 14) ctx.fillRect(mx, my, 8, 3);
+    } else if (style === 'city') {
+      // 霓虹指示燈列
+      const blink = Math.sin(game.time * 7 + p.phase) > 0;
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = (i % 2 === 0) === blink ? '#22d3ee' : '#ff4fd8';
+        ctx.fillRect(x + 12 + i * 18, y + h * 0.5 - 2.5, 9, 5);
+      }
+    } else if (style === 'sunset') {
+      // 小海星裝飾
+      drawMiniGem(x + w * 0.5, y + h * 0.5, 5, '#4de8ff', '#fff3bf');
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(x + 4, isTop ? y + 2 : y + h - 5, w - 8, 3);
+    } else if (style === 'desert') {
+      // 黃金蓮花柱頭飾條與青金石寶石
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(x + 3, y + 3, w - 6, 4);
+      ctx.fillRect(x + 3, y + h - 7, w - 6, 4);
+      drawMiniGem(x + w * 0.5, y + h * 0.5, 5, '#1d4e89', '#4de8ff');
+    } else if (style === 'snow') {
+      if (!isTop) {
+        // 下方管口覆蓋蓬鬆白雪層
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 2, y + 1, w - 4, 6);
+        for (let sx = x + 10; sx < x + w - 10; sx += 14) {
+          ctx.beginPath();
+          ctx.arc(sx, y + 7, 5, 0, Math.PI);
+          ctx.fill();
+        }
+      } else {
+        // 上方管口邊緣晶瑩小冰柱（控制在管口厚度與外側邊角，不影響安全通道判定）
+        ctx.fillStyle = '#e3fafc';
+        for (const ix of [x + 5, x + 13, x + w - 14, x + w - 6]) {
+          ctx.beginPath();
+          ctx.moveTo(ix - 3, y + h - 2);
+          ctx.lineTo(ix + 3, y + h - 2);
+          ctx.lineTo(ix, y + h + 8);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    } else if (style === 'graveyard') {
+      // 管角銀白蜘蛛網
+      const cy = isTop ? y : y + h;
+      const dir = isTop ? -1 : 1;
+      ctx.strokeStyle = 'rgba(235, 225, 255, 0.5)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x + 5, cy);
+      ctx.lineTo(x + 18, cy + dir * 13);
+      ctx.moveTo(x + 5, cy + dir * 7);
+      ctx.quadraticCurveTo(x + 12, cy + dir * 7, x + 13, cy);
+      ctx.stroke();
+    } else if (style === 'volcano') {
+      // 鍛鐵赤金箍環與火紅鉚釘
+      ctx.fillStyle = '#ff6b35';
+      ctx.fillRect(x + 4, y + h * 0.5 - 2, w - 8, 4);
+      ctx.fillStyle = '#ffd166';
+      for (const rx of [x + 10, x + w * 0.5, x + w - 10]) ctx.fillRect(rx - 2, y + h * 0.5 - 2, 4, 4);
+    } else if (style === 'sky') {
+      // 神殿黃金桂冠柱頭邊飾
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(x + 2, y + 2, w - 4, 4);
+      ctx.fillRect(x + 2, y + h - 6, w - 4, 4);
+      drawMiniGem(x + w * 0.5, y + h * 0.5, 4.5, '#48cae4');
+    } else if (style === 'gold' || style === 'royal') {
+      // 皇冠金邊與三顆璀璨寶石
+      ctx.fillStyle = '#fff3bf';
+      ctx.fillRect(x + 3, y + 2, w - 6, 3.5);
+      ctx.fillRect(x + 3, y + h - 5.5, w - 6, 3.5);
+      drawMiniGem(x + 16, y + h * 0.5, 4.5, '#4de8ff');
+      drawMiniGem(x + w * 0.5, y + h * 0.5, 5.5, '#ff4d6d');
+      drawMiniGem(x + w - 16, y + h * 0.5, 4.5, '#4de8ff');
+    } else if (style === 'crystal' || style === 'amethyst') {
+      // 水晶稜角冠飾
+      ctx.fillStyle = '#e5dbff';
+      for (let cx = x + 12; cx < x + w - 10; cx += 16) {
+        drawMiniGem(cx, y + h * 0.5, 4.5, '#74c0fc');
+      }
+    } else if (style === 'ring') {
+      // 霓虹雙色能量箍
+      ctx.fillStyle = '#4de8ff';
+      ctx.fillRect(x + 4, y + 3, w - 8, 3);
+      ctx.fillStyle = '#ff5ec8';
+      ctx.fillRect(x + 4, y + h - 6, w - 8, 3);
+    } else if (style === 'moving') {
+      // 兩側轉動的黃銅機械齒輪
+      const ang = game.time * 2.6 + p.phase;
+      drawMiniGear(x + 7, y + h * 0.5, 5.5, ang, '#ffd43b', '#087f5b');
+      drawMiniGear(x + w - 7, y + h * 0.5, 5.5, -ang, '#ffd43b', '#087f5b');
+    } else if (style === 'spike') {
+      // 重裝六角鋼釘
+      for (const rx of [x + 10, x + 28, x + w - 28, x + w - 10]) {
+        ctx.fillStyle = '#343a40';
+        ctx.fillRect(rx - 3, y + h * 0.5 - 3, 6, 6);
+        ctx.fillStyle = '#f8f9fa';
+        ctx.fillRect(rx - 2, y + h * 0.5 - 2, 3, 3);
+      }
+    } else {
+      // 通用金屬角釘
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.fillRect(x + 7, y + h * 0.5 - 2, 4, 4);
+      ctx.fillRect(x + w - 11, y + h * 0.5 - 2, 4, 4);
+    }
+  }
+
+  // 像素風格的管道：分段色帶（不用平滑漸層）、高光條、深色外框 + 主題裝飾
+  function drawPipeSegment(x, y, w, h, pal, p, style, isTop) {
     if (h <= 0) return;
     ctx.fillStyle = pal.edge;
     ctx.fillRect(x, y, w, h);
@@ -4709,12 +5135,13 @@
     ctx.fillRect(x + 24, y, 3, h);
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.fillRect(x + w - 14, y, 6, h);
-    ctx.fillStyle = 'rgba(6, 20, 12, 0.85)';
+    drawShaftDecor(p, x, y, w, h, style, isTop);
+    ctx.fillStyle = pal.rim || 'rgba(6, 20, 12, 0.85)';
     ctx.fillRect(x, y, 3, h);
     ctx.fillRect(x + w - 3, y, 3, h);
   }
 
-  function drawCap(x, y, w, h, pal, hazard) {
+  function drawCap(x, y, w, h, pal, hazard, p, style, isTop) {
     ctx.fillStyle = pal.cap;
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = pal.light;
@@ -4738,33 +5165,93 @@
       }
       ctx.restore();
     } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
       ctx.fillRect(x + 4, y + 3, w - 8, 4);
     }
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.fillRect(x, y + h - 4, w, 4);
-    ctx.strokeStyle = 'rgba(6, 20, 12, 0.85)';
+    ctx.strokeStyle = pal.rim || 'rgba(6, 20, 12, 0.85)';
     ctx.lineWidth = 3;
     ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    drawCapDecor(p, x, y, w, h, style, isTop);
   }
 
   function drawPipeObstacle(p) {
     const { pipeWidth: pw, capHeight: ch, capOverhang: co } = CONFIG;
-    const pal = PIPE_PALETTES[p.kind] || PIPE_PALETTES.pipe;
+    const style = p.style || p.kind || 'pipe';
+    const pal = getPipePalette(p);
     const top = p.center - p.gap / 2;
     const bottom = p.center + p.gap / 2;
-    drawPipeSegment(p.x, 0, pw, top - ch, pal);
-    drawCap(p.x - co, top - ch, pw + co * 2, ch, pal, p.kind === 'moving');
-    drawPipeSegment(p.x, bottom + ch, pw, GROUND_Y - bottom - ch, pal);
-    drawCap(p.x - co, bottom, pw + co * 2, ch, pal, p.kind === 'moving');
+    const cx = p.x + pw / 2;
 
-    if (p.kind === 'moving') {
+    drawPipeSegment(p.x, 0, pw, top - ch, pal, p, style, true);
+    drawCap(p.x - co, top - ch, pw + co * 2, ch, pal, p.kind === 'moving', p, style, true);
+    drawPipeSegment(p.x, bottom + ch, pw, GROUND_Y - bottom - ch, pal, p, style, false);
+    drawCap(p.x - co, bottom, pw + co * 2, ch, pal, p.kind === 'moving', p, style, false);
+
+    if (p.kind === 'gold') {
+      // 黃金獎勵管：開口處閃爍星芒提示有獎勵
+      const tw = 0.5 + 0.5 * Math.sin(game.time * 6 + p.phase);
+      ctx.fillStyle = `rgba(255, 249, 219, ${0.45 + tw * 0.5})`;
+      for (const [dx, dy] of [[-18, -p.gap * 0.24], [18, p.gap * 0.22], [0, 0]]) {
+        ctx.fillRect(cx + dx - 5, p.center + dy - 1, 10, 2);
+        ctx.fillRect(cx + dx - 1, p.center + dy - 5, 2, 10);
+      }
+    } else if (p.kind === 'crystal') {
+      // 水晶呼吸開合管：兩端水晶能量連線與開合方向小箭頭
+      const opening = Math.cos(p.t * CONFIG.crystalSpeed + p.phase) >= 0;
+      ctx.strokeStyle = 'rgba(208, 191, 255, 0.36)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.moveTo(cx, top);
+      ctx.lineTo(cx, bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(229, 219, 255, 0.85)';
+      for (const [yy, dir] of [[top + 14, opening ? -1 : 1], [bottom - 14, opening ? 1 : -1]]) {
+        ctx.beginPath();
+        ctx.moveTo(cx - 7, yy - dir * 3);
+        ctx.lineTo(cx + 7, yy - dir * 3);
+        ctx.lineTo(cx, yy + dir * 5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (p.kind === 'ring') {
+      // 霓虹光環水管：開口中央懸浮的立體雙色能量環
+      if (!p.ringTaken || p.ringPop < 1) {
+        const pop = p.ringTaken ? p.ringPop : 0;
+        const rr = (CONFIG.ringRadius - 6) * (1 + pop * 0.55);
+        const rx = Math.max(12, rr * 0.42);
+        ctx.save();
+        ctx.translate(cx, p.center);
+        ctx.globalAlpha = 1 - pop;
+        for (const [lw, col, scale] of [
+          [7, 'rgba(255, 94, 200, 0.35)', 1.06],
+          [4, '#4de8ff', 1],
+          [2, '#fff9db', 0.9],
+        ]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx * scale, rr * scale, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // 環上旋轉光點
+        const a = game.time * 4 + p.phase;
+        ctx.fillStyle = '#ffd43b';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * rx, Math.sin(a) * rr, 4, 0, Math.PI * 2);
+        ctx.arc(Math.cos(a + Math.PI) * rx, Math.sin(a + Math.PI) * rr, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (p.kind === 'moving') {
       // 上下箭頭提示移動方向
       const dir = Math.cos(p.t * CONFIG.movingSpeed + p.phase) >= 0 ? 1 : -1;
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
       for (const y of [top - ch - 18, bottom + ch + 18]) {
         if (y < 10 || y > GROUND_Y - 10) continue;
-        const cx = p.x + pw / 2;
         ctx.beginPath();
         ctx.moveTo(cx - 8, y - dir * 4);
         ctx.lineTo(cx + 8, y - dir * 4);
@@ -4775,7 +5262,7 @@
     } else if (p.kind === 'spike') {
       for (const t of spikeTriangles(p)) {
         ctx.fillStyle = '#dee2e6';
-        ctx.strokeStyle = '#6c757d';
+        ctx.strokeStyle = '#495057';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(t[0], t[1]);

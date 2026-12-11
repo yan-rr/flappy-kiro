@@ -848,6 +848,9 @@ kbd {
   vertical-align: -2px;
 }
 
+.ob-gold { background: linear-gradient(135deg, #fff3bf, #f59f00 55%, #b45309); box-shadow: 0 0 6px rgba(255, 212, 59, 0.7); }
+.ob-ring { width: 13px; height: 13px; border-radius: 50%; border: 2.5px solid #4de8ff; box-shadow: 0 0 5px #ff5ec8; background: transparent; }
+.ob-crystal { background: linear-gradient(180deg, #d0bfff, #6741d9); clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); }
 .ob-moving { background: repeating-linear-gradient(135deg, #fcc419 0 3px, #066649 3px 6px); }
 .ob-spike { background: #adb5bd; clip-path: polygon(0 100%, 25% 0, 50% 100%, 75% 0, 100% 100%); }
 .ob-laser { width: 4px; margin-left: 12px; margin-right: 8px; background: #ff2d2d; box-shadow: 0 0 6px #ff2d2d; }
