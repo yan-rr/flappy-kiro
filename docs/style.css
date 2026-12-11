@@ -112,30 +112,27 @@ body::before {
 /* ------------------------------------------------------------------ 遊戲區 */
 #game-wrap {
   position: relative;
-  height: 100%;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: stretch;
 }
 
-/* 4:3 遊戲區，依視窗大小縮放，並保留底部分數列空間（不支援 dvh 的瀏覽器改用 vh） */
+/* 全螢幕滿版遊戲區：桌機、平板與手機皆填滿整個視窗寬度，並保留底部分數列空間 */
 #stage {
   position: relative;
-  width: min(100vw, calc((100vh - var(--bar-h)) * 4 / 3));
-  width: min(100vw, calc((100dvh - var(--bar-h)) * 4 / 3));
-  aspect-ratio: 4 / 3;
-  border: 4px solid var(--bg4);
-  border-bottom: none;
+  width: 100%;
+  flex: 1 1 0%;
+  min-height: 0;
   overflow: hidden;
   background: #87ceeb;
   -webkit-touch-callout: none;
   /* 掃描線覆蓋層（::after）的觸控判定會歸到 #stage；必須與畫布一樣禁止捲動，觸控跳躍才能正確攔截 */
   touch-action: none;
-  box-shadow:
-    0 0 0 2px var(--bg0),
-    0 0 40px rgba(77, 232, 255, 0.18),
-    0 18px 40px rgba(0, 0, 0, 0.55);
 }
 
 /* 細微的 CRT 掃描線 */
@@ -164,53 +161,21 @@ body::before {
 }
 
 #score-bar {
-  width: min(100vw, calc((100vh - var(--bar-h)) * 4 / 3));
-  width: min(100vw, calc((100dvh - var(--bar-h)) * 4 / 3));
-  height: var(--bar-h);
+  width: 100%;
+  flex: none;
+  height: calc(var(--bar-h) + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.45em;
-  padding: 0 10px;
+  padding: 0 12px env(safe-area-inset-bottom);
   background:
     linear-gradient(90deg, transparent, rgba(77, 232, 255, 0.5), rgba(255, 94, 200, 0.5), transparent) top / 100% 2px no-repeat,
     linear-gradient(180deg, var(--bg2), var(--bg1));
-  border: 4px solid var(--bg4);
-  border-top: none;
   font-family: var(--font-pixel);
   font-size: clamp(13px, 3vw, 20px);
   color: var(--muted);
   white-space: nowrap;
-  box-shadow: 0 0 0 2px var(--bg0), 0 18px 40px rgba(0, 0, 0, 0.55);
-}
-
-/* 手機與平板直式：解除 4:3 橫式外框限制，填滿直向可視高度並預留瀏海與底部安全距離 */
-@media (orientation: portrait) and (max-width: 900px) {
-  #game-wrap {
-    width: 100%;
-    height: 100vh;
-    height: 100dvh;
-    padding-top: env(safe-area-inset-top);
-    justify-content: stretch;
-  }
-
-  #stage {
-    width: 100%;
-    flex: 1 1 0%;
-    min-height: 0;
-    aspect-ratio: auto;
-    border: none;
-    box-shadow: none;
-  }
-
-  #score-bar {
-    width: 100%;
-    flex: none;
-    height: calc(var(--bar-h) + env(safe-area-inset-bottom));
-    padding: 0 10px env(safe-area-inset-bottom);
-    border: none;
-    box-shadow: none;
-  }
 }
 
 #score-bar #score,

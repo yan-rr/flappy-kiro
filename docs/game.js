@@ -859,17 +859,16 @@
     quests: document.getElementById('quests-screen'),
   };
 
-  const portraitQuery = window.matchMedia ? window.matchMedia('(orientation: portrait) and (max-width: 900px)') : null;
-  const ghostXFor = (w) => (w >= W ? CONFIG.ghostX : Math.round(clamp(w * (CONFIG.ghostX / W), 76, CONFIG.ghostX)));
+  const AMBIENT_SPAN = 1800;
+  const ghostXFor = (w) =>
+    w < W ? Math.round(clamp(w * (CONFIG.ghostX / W), 76, CONFIG.ghostX)) : Math.round(clamp(w * 0.22, CONFIG.ghostX, 280));
 
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let nextW = W;
-    if (portraitQuery && portraitQuery.matches) {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        nextW = clamp(Math.round(H * (rect.width / rect.height)), 240, 1200);
-      }
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      nextW = clamp(Math.round(H * (rect.width / rect.height)), 240, 2400);
     }
     const pw = Math.round(nextW * dpr);
     const ph = Math.round(H * dpr);
@@ -941,9 +940,9 @@
 
   function initClouds() {
     clouds.length = 0;
-    const span = Math.max(W, gameW);
-    for (let i = 0; i < 9; i++) {
-      const far = i < 5;
+    const span = Math.max(AMBIENT_SPAN, gameW);
+    for (let i = 0; i < 16; i++) {
+      const far = i < 9;
       clouds.push({
         x: rand(0, span),
         y: rand(30, GROUND_Y - 160),
@@ -2040,7 +2039,7 @@
   // 更新
   // ---------------------------------------------------------------------------
   function updateBackground(dt, speed) {
-    const cloudSpan = Math.max(W, gameW);
+    const cloudSpan = Math.max(AMBIENT_SPAN, gameW);
     for (const c of clouds) {
       c.x -= speed * c.speed * dt;
       if (c.x + c.w < -10) {
@@ -2273,9 +2272,15 @@
     if (sceneIdx !== scene.cur) setScene(sceneIdx);
 
     const spacing = spacingFor(game.score);
-    const last = pipes[pipes.length - 1];
-    if (!last) spawnPipe(gameW + 120);
-    else if (last.x <= gameW - 60) spawnPipe(last.x + spacing);
+    let last = pipes[pipes.length - 1];
+    if (!last) {
+      spawnPipe(game.runTime < 0.08 ? Math.min(gameW + 120, ghost.x + 700) : gameW + 120);
+      last = pipes[pipes.length - 1];
+    }
+    while (last && last.x <= gameW - 60) {
+      spawnPipe(last.x + spacing);
+      last = pipes[pipes.length - 1];
+    }
 
     updatePickups(dt, speed);
     updateEnemies(dt, speed);
@@ -4112,19 +4117,19 @@
 
   function initAmbient() {
     const rnd = mulberry32(7);
-    for (let i = 0; i < 4; i++) ambient.birds.push({ x: rnd() * W, y: 60 + rnd() * 160, speed: 30 + rnd() * 30, phase: rnd() * 6, size: 6 + rnd() * 4 });
-    for (let i = 0; i < 18; i++) ambient.fireflies.push({ x: rnd() * W, y: GROUND_Y - 30 - rnd() * 220, phase: rnd() * 6, vx: -10 + rnd() * 20, vy: -8 + rnd() * 16 });
-    for (let i = 0; i < 5; i++) ambient.cars.push({ x: rnd() * W, y: 80 + rnd() * 220, speed: (rnd() < 0.5 ? -1 : 1) * (90 + rnd() * 120), color: rnd() < 0.5 ? '#ff4fd8' : '#22d3ee' });
-    for (let i = 0; i < 70; i++) ambient.nightStars.push({ x: rnd() * W, y: rnd() * (GROUND_Y - 200), r: 0.6 + rnd() * 1.4, phase: rnd() * 6, speed: 1 + rnd() * 3 });
-    for (let i = 0; i < 30; i++) ambient.spaceStars.push({ x: rnd() * W, y: rnd() * GROUND_Y, r: 1 + rnd() * 1.6, phase: rnd() * 6, speed: 1.5 + rnd() * 3 });
-    for (let i = 0; i < 28; i++) ambient.snowflakes.push({ x: rnd() * W, y: rnd() * GROUND_Y, vy: 36 + rnd() * 44, sway: rnd() * 6, size: 2 + Math.floor(rnd() * 3) });
-    for (let i = 0; i < 24; i++) ambient.embers.push({ x: rnd() * W, y: rnd() * GROUND_Y, vy: 45 + rnd() * 75, sway: rnd() * 6, size: 2 + Math.floor(rnd() * 3), warm: rnd() < 0.5 });
-    for (let i = 0; i < 6; i++) ambient.bats.push({ x: rnd() * W, y: 55 + rnd() * 190, speed: 45 + rnd() * 45, phase: rnd() * 6, size: 7 + rnd() * 4 });
-    for (let i = 0; i < 18; i++) ambient.sand.push({ x: rnd() * W, y: GROUND_Y - 20 - rnd() * 240, speed: 90 + rnd() * 110, len: 8 + rnd() * 14 });
+    for (let i = 0; i < 8; i++) ambient.birds.push({ x: rnd() * AMBIENT_SPAN, y: 60 + rnd() * 160, speed: 30 + rnd() * 30, phase: rnd() * 6, size: 6 + rnd() * 4 });
+    for (let i = 0; i < 36; i++) ambient.fireflies.push({ x: rnd() * AMBIENT_SPAN, y: GROUND_Y - 30 - rnd() * 220, phase: rnd() * 6, vx: -10 + rnd() * 20, vy: -8 + rnd() * 16 });
+    for (let i = 0; i < 9; i++) ambient.cars.push({ x: rnd() * AMBIENT_SPAN, y: 80 + rnd() * 220, speed: (rnd() < 0.5 ? -1 : 1) * (90 + rnd() * 120), color: rnd() < 0.5 ? '#ff4fd8' : '#22d3ee' });
+    for (let i = 0; i < 140; i++) ambient.nightStars.push({ x: rnd() * AMBIENT_SPAN, y: rnd() * (GROUND_Y - 200), r: 0.6 + rnd() * 1.4, phase: rnd() * 6, speed: 1 + rnd() * 3 });
+    for (let i = 0; i < 64; i++) ambient.spaceStars.push({ x: rnd() * AMBIENT_SPAN, y: rnd() * GROUND_Y, r: 1 + rnd() * 1.6, phase: rnd() * 6, speed: 1.5 + rnd() * 3 });
+    for (let i = 0; i < 56; i++) ambient.snowflakes.push({ x: rnd() * AMBIENT_SPAN, y: rnd() * GROUND_Y, vy: 36 + rnd() * 44, sway: rnd() * 6, size: 2 + Math.floor(rnd() * 3) });
+    for (let i = 0; i < 48; i++) ambient.embers.push({ x: rnd() * AMBIENT_SPAN, y: rnd() * GROUND_Y, vy: 45 + rnd() * 75, sway: rnd() * 6, size: 2 + Math.floor(rnd() * 3), warm: rnd() < 0.5 });
+    for (let i = 0; i < 12; i++) ambient.bats.push({ x: rnd() * AMBIENT_SPAN, y: 55 + rnd() * 190, speed: 45 + rnd() * 45, phase: rnd() * 6, size: 7 + rnd() * 4 });
+    for (let i = 0; i < 36; i++) ambient.sand.push({ x: rnd() * AMBIENT_SPAN, y: GROUND_Y - 20 - rnd() * 240, speed: 90 + rnd() * 110, len: 8 + rnd() * 14 });
   }
 
   function updateAmbient(dt, speed) {
-    const span = Math.max(W, gameW);
+    const span = Math.max(AMBIENT_SPAN, gameW);
     for (const b of ambient.birds) {
       b.x -= (b.speed + speed * 0.15) * dt;
       if (b.x < -30) {
@@ -4230,7 +4235,7 @@
   }
 
   function twinkle(stars, color, factor) {
-    const span = Math.max(W, viewW);
+    const span = Math.max(AMBIENT_SPAN, viewW);
     ctx.fillStyle = color;
     for (const s of stars) {
       const x = (((s.x - scene.scroll * factor) % span) + span) % span;
@@ -4478,8 +4483,8 @@
     skyGradient([[0, '#0b0424'], [0.5, '#341058'], [1, '#ff5fa2']]);
     twinkle(ambient.nightStars, 'rgba(255, 220, 255, 0.8)', 0.02);
     // 探照燈光束
-    const slLeft = viewW >= 520 ? 180 : Math.round(viewW * 0.24);
-    const slRight = viewW >= 520 ? viewW - 180 : Math.round(viewW * 0.76);
+    const slLeft = Math.round(viewW * 0.24);
+    const slRight = Math.round(viewW * 0.76);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const [bx, ph, color] of [[slLeft, 0, 'rgba(77, 232, 255, 0.07)'], [slRight, 2.2, 'rgba(255, 94, 200, 0.07)']]) {
@@ -5156,15 +5161,65 @@
     return PIPE_PALETTES[p.style] || PIPE_PALETTES[p.kind] || PIPE_PALETTES.pipe;
   }
 
-  function drawMiniFlower(x, y, petalCol, centerCol = '#fff3bf') {
+  function drawMiniFlower(x, y, petalCol, centerCol = '#fff3bf', r = 4.6) {
+    // 5 瓣立體圓潤小花 + 深色花蕊內環與亮蕊點
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.beginPath();
+    ctx.arc(x + 0.6, y + 1, r * 1.05, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = petalCol;
-    ctx.fillRect(x - 4, y - 1.5, 8, 3);
-    ctx.fillRect(x - 1.5, y - 4, 3, 8);
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * r * 0.58, y + Math.sin(a) * r * 0.58, r * 0.52, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+    ctx.beginPath();
+    ctx.arc(x - r * 0.22, y - r * 0.45, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e67700';
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.42, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = centerCol;
-    ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+    ctx.beginPath();
+    ctx.arc(x - 0.3, y - 0.3, r * 0.28, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  function drawMiniGem(x, y, r, fillCol, hiCol = '#ffffff') {
+  function drawMiniLeaf(x, y, angle, col, veinCol) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 6, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = veinCol;
+    ctx.fillRect(-4.5, -0.5, 9, 1);
+    ctx.restore();
+  }
+
+  function drawMiniGem(x, y, r, fillCol, hiCol = '#ffffff', bezelCol = null) {
+    if (bezelCol) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(x, y - r - 2.2);
+      ctx.lineTo(x + r + 2.2, y + 0.8);
+      ctx.lineTo(x, y + r + 2.8);
+      ctx.lineTo(x - r - 2.2, y + 0.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = bezelCol;
+      ctx.beginPath();
+      ctx.moveTo(x, y - r - 1.8);
+      ctx.lineTo(x + r + 1.8, y);
+      ctx.lineTo(x, y + r + 1.8);
+      ctx.lineTo(x - r - 1.8, y);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.fillStyle = fillCol;
     ctx.beginPath();
     ctx.moveTo(x, y - r);
@@ -5173,25 +5228,116 @@
     ctx.lineTo(x - r, y);
     ctx.closePath();
     ctx.fill();
+    // 切面高光上半角 + 反光星點
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r * 0.55, y - r * 0.1);
+    ctx.lineTo(x, y + r * 0.15);
+    ctx.lineTo(x - r * 0.7, y - r * 0.1);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = hiCol;
-    ctx.fillRect(x - r * 0.35, y - r * 0.45, r * 0.5, r * 0.5);
+    ctx.fillRect(x - r * 0.38, y - r * 0.52, Math.max(1.8, r * 0.42), Math.max(1.8, r * 0.42));
   }
 
-  function drawMiniGear(cx, cy, r, angle, col, holeCol) {
+  function drawStarfish(cx, cy, r, col, dotCol = '#fff3bf') {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 === 0 ? r : r * 0.44;
+      const a = (i * Math.PI) / 5 - Math.PI / 2 + 0.15;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rr + 0.8, Math.sin(a) * rr + 1);
+      else ctx.lineTo(Math.cos(a) * rr + 0.8, Math.sin(a) * rr + 1);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 === 0 ? r : r * 0.44;
+      const a = (i * Math.PI) / 5 - Math.PI / 2 + 0.15;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = dotCol;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawScallopShell(cx, cy, r, col, ridgeCol) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(0, 1.5, r, Math.PI * 1.08, -Math.PI * 0.08);
+    ctx.lineTo(2, r * 0.65);
+    ctx.lineTo(-2, r * 0.65);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = ridgeCol;
+    ctx.lineWidth = 1;
+    for (const dx of [-r * 0.55, 0, r * 0.55]) {
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.55);
+      ctx.lineTo(dx, -r * 0.55);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawSnowflake(cx, cy, r) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-r, 0);
+      ctx.lineTo(r, 0);
+      ctx.moveTo(r * 0.55, -2.2);
+      ctx.lineTo(r * 0.32, 0);
+      ctx.lineTo(r * 0.55, 2.2);
+      ctx.moveTo(-r * 0.55, -2.2);
+      ctx.lineTo(-r * 0.32, 0);
+      ctx.lineTo(-r * 0.55, 2.2);
+      ctx.stroke();
+      ctx.rotate(Math.PI / 3);
+    }
+    ctx.restore();
+  }
+
+  function drawMiniGear(cx, cy, r, angle, col, rimCol, holeCol) {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(angle);
-    ctx.fillStyle = col;
-    for (let i = 0; i < 6; i++) {
-      ctx.rotate(Math.PI / 3);
-      ctx.fillRect(-2, -r - 2.5, 4, r * 2 + 5);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.arc(0.8, 1.2, r + 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = rimCol;
+    for (let i = 0; i < 8; i++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-1.8, -r - 2.6, 3.6, r * 2 + 5.2);
     }
+    ctx.fillStyle = col;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.fillStyle = holeCol;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -5205,355 +5351,753 @@
     ctx.clip();
 
     if (style === 'day' || style === 'sakura') {
-      // 纏繞藤蔓、葉片與小花
-      const vineCol = style === 'sakura' ? '#7a1c40' : '#185c26';
+      // 雙股交纏花藤、葉脈嫩葉、花苞與五瓣繁花
+      const vineCol = style === 'sakura' ? '#7a1c40' : '#165222';
+      const subVineCol = style === 'sakura' ? 'rgba(255, 180, 204, 0.55)' : 'rgba(163, 247, 181, 0.45)';
       const leafCol = style === 'sakura' ? '#ffb3c6' : '#8ce99a';
-      const flwA = style === 'sakura' ? '#ffe5ec' : '#ff8fab';
-      const flwB = style === 'sakura' ? '#ff8fab' : '#ffd43b';
-      ctx.strokeStyle = vineCol;
-      ctx.lineWidth = 3;
+      const veinCol = style === 'sakura' ? '#a61e4d' : '#1b6e2d';
+      const flwA = style === 'sakura' ? '#fff0f6' : '#ff8fab';
+      const flwB = style === 'sakura' ? '#ff85a1' : '#ffd43b';
+      ctx.strokeStyle = subVineCol;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       for (let yy = y - 6; yy <= y + h + 6; yy += 8) {
-        const vx = x + w * 0.5 + Math.sin((yy + p.decoSeed) * 0.055) * (w * 0.3);
+        const vx2 = x + w * 0.5 - Math.sin((yy + p.decoSeed) * 0.055 + 0.9) * (w * 0.25);
+        if (yy === y - 6) ctx.moveTo(vx2, yy);
+        else ctx.lineTo(vx2, yy);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = vineCol;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      for (let yy = y - 6; yy <= y + h + 6; yy += 8) {
+        const vx = x + w * 0.5 + Math.sin((yy + p.decoSeed) * 0.055) * (w * 0.29);
         if (yy === y - 6) ctx.moveTo(vx, yy);
         else ctx.lineTo(vx, yy);
       }
       ctx.stroke();
-      for (let yy = y + 18; yy < y + h - 12; yy += 38) {
-        const vx = x + w * 0.5 + Math.sin((yy + p.decoSeed) * 0.055) * (w * 0.3);
-        ctx.fillStyle = leafCol;
-        ctx.beginPath();
-        ctx.ellipse(vx + 7, yy - 4, 5, 2.5, -0.5, 0, Math.PI * 2);
-        ctx.fill();
-        drawMiniFlower(vx, yy, (Math.floor(yy) + p.decoSeed) % 2 === 0 ? flwA : flwB);
+      for (let yy = y + 16; yy < y + h - 10; yy += 32) {
+        const vx = x + w * 0.5 + Math.sin((yy + p.decoSeed) * 0.055) * (w * 0.29);
+        const side = Math.cos((yy + p.decoSeed) * 0.055) >= 0 ? 1 : -1;
+        drawMiniLeaf(vx + side * 7, yy - 5, side * -0.48, leafCol, veinCol);
+        drawMiniLeaf(vx - side * 6, yy + 6, side * 0.52, leafCol, veinCol);
+        drawMiniFlower(vx, yy, (Math.floor(yy) + p.decoSeed) % 2 === 0 ? flwA : flwB, '#fff3bf', 4.8);
       }
     } else if (style === 'night') {
-      // 螢光藤蔓與夜光小蘑菇
-      ctx.strokeStyle = '#0c3333';
-      ctx.lineWidth = 2.5;
+      // 幽光森林氣根、雙生斑點夜光蕈與漂浮孢子光點
+      ctx.strokeStyle = '#0b3030';
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       for (let yy = y; yy <= y + h; yy += 10) {
-        const vx = x + w * 0.52 + Math.cos((yy + p.decoSeed) * 0.05) * (w * 0.28);
+        const vx = x + w * 0.5 + Math.cos((yy + p.decoSeed) * 0.052) * (w * 0.27);
         if (yy === y) ctx.moveTo(vx, yy);
         else ctx.lineTo(vx, yy);
       }
       ctx.stroke();
-      for (let yy = y + 24; yy < y + h - 14; yy += 44) {
-        const mx = x + 16 + ((Math.floor(yy) + p.decoSeed) % 2) * (w - 32);
+      ctx.strokeStyle = 'rgba(99, 230, 190, 0.42)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      for (let yy = y + 22; yy < y + h - 14; yy += 38) {
+        const rightSide = (Math.floor(yy / 38) + p.decoSeed) % 2 === 1;
+        const mx = rightSide ? x + w - 17 : x + 17;
+        // 發光蕈褶底暈
+        ctx.fillStyle = 'rgba(99, 230, 190, 0.25)';
+        ctx.beginPath();
+        ctx.arc(mx, yy + 1, 9, 0, Math.PI * 2);
+        ctx.fill();
+        // 主蘑菇 + 小蘑菇
         ctx.fillStyle = '#e9fac8';
-        ctx.fillRect(mx - 1.5, yy, 3, 5);
+        ctx.fillRect(mx - 1.6, yy, 3.2, 6);
+        ctx.fillRect(mx + (rightSide ? -6 : 4), yy + 2, 2.2, 4.5);
+        ctx.fillStyle = '#38d9a9';
+        ctx.beginPath();
+        ctx.arc(mx, yy + 0.5, 6.2, Math.PI, 0);
+        ctx.fill();
         ctx.fillStyle = '#63e6be';
         ctx.beginPath();
-        ctx.arc(mx, yy, 5.5, Math.PI, 0);
+        ctx.arc(mx + (rightSide ? -5 : 5), yy + 2.5, 3.8, Math.PI, 0);
         ctx.fill();
+        // 白色菌傘斑點
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(mx - 3, yy - 3.5, 2, 2);
+        ctx.fillRect(mx + 1.2, yy - 4.2, 1.8, 1.8);
+        // 孢子微光
+        ctx.fillStyle = '#a3fae0';
+        ctx.fillRect(x + w * 0.5 + (rightSide ? -6 : 5), yy - 11, 2, 2);
       }
     } else if (style === 'city') {
-      // 賽博霓虹電路燈條
-      ctx.fillStyle = 'rgba(10, 8, 32, 0.55)';
-      for (let yy = y + 20; yy < y + h - 8; yy += 32) ctx.fillRect(x + 4, yy, w - 8, 3);
+      // 賽博裝甲凹槽、45° 電路走線與雙色霓虹導光軌
+      ctx.fillStyle = 'rgba(8, 6, 26, 0.58)';
+      for (let yy = y + 18; yy < y + h - 10; yy += 34) {
+        ctx.fillRect(x + 6, yy, w - 12, 3);
+      }
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+      ctx.fillRect(x + 8, y, 7, h);
       ctx.fillStyle = '#22d3ee';
-      ctx.fillRect(x + 11, y, 3, h);
+      ctx.fillRect(x + 10, y, 3, h);
+      ctx.fillStyle = 'rgba(255, 79, 216, 0.22)';
+      ctx.fillRect(x + w - 16, y, 7, h);
       ctx.fillStyle = '#ff4fd8';
-      ctx.fillRect(x + w - 15, y, 3, h);
-      for (let yy = y + 14; yy < y + h - 12; yy += 32) {
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(x + 10, yy, 5, 5);
+      ctx.fillRect(x + w - 14, y, 3, h);
+      // 45 度電路板紋路與亮點節點
+      ctx.strokeStyle = 'rgba(77, 232, 255, 0.72)';
+      ctx.lineWidth = 1.6;
+      for (let yy = y + 12; yy < y + h - 18; yy += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x + 13, yy + 4);
+        ctx.lineTo(x + 24, yy + 4);
+        ctx.lineTo(x + 30, yy + 10);
+        ctx.lineTo(x + 41, yy + 10);
+        ctx.stroke();
+        ctx.fillStyle = '#e0fbfc';
+        ctx.fillRect(x + 40, yy + 8.5, 3.5, 3.5);
+        ctx.fillStyle = '#ff85e4';
+        ctx.fillRect(x + w - 15.5, yy + 2, 6, 4);
       }
     } else if (style === 'space') {
-      // 星際能量視窗與艙壁橫縫
-      ctx.fillStyle = 'rgba(12, 16, 36, 0.55)';
-      for (let yy = y + 26; yy < y + h - 8; yy += 36) ctx.fillRect(x + 4, yy, w - 8, 4);
-      for (let yy = y + 10; yy < y + h - 22; yy += 36) {
-        ctx.fillStyle = '#1b2447';
-        ctx.fillRect(x + w * 0.5 - 7, yy, 14, 16);
-        ctx.fillStyle = '#4de8ff';
-        ctx.fillRect(x + w * 0.5 - 4, yy + 3, 8, 10);
+      // 星際鈦合金艙壁、八角電漿反應視窗與微鉚釘
+      for (let yy = y + 26; yy < y + h - 6; yy += 36) {
+        ctx.fillStyle = 'rgba(10, 14, 32, 0.65)';
+        ctx.fillRect(x + 4, yy, w - 8, 3);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.fillRect(x + 4, yy + 3, w - 8, 1.5);
+      }
+      for (let yy = y + 8; yy < y + h - 22; yy += 36) {
+        const wx = Math.round(x + w * 0.5 - 9);
+        ctx.fillStyle = '#141b38';
+        ctx.fillRect(wx, yy, 18, 16);
+        ctx.strokeStyle = '#8fa4e8';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(wx + 0.5, yy + 0.5, 17, 15);
+        ctx.fillStyle = '#22b8cf';
+        ctx.fillRect(wx + 3, yy + 3, 12, 10);
+        ctx.fillStyle = '#74f2ff';
+        ctx.fillRect(wx + 5, yy + 4, 8, 5);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(wx + 5, yy + 4, 3, 3);
+        // 兩側艙壁螺釘
+        ctx.fillStyle = '#adb5bd';
+        ctx.fillRect(x + 8, yy + 6, 2.5, 2.5);
+        ctx.fillRect(x + w - 11, yy + 6, 2.5, 2.5);
       }
     } else if (style === 'sunset') {
-      // 熱帶竹節環與小貝殼點綴
-      for (let yy = y + 26; yy < y + h - 10; yy += 34) {
+      // 南洋金繩竹節環、五角珊瑚海星與扇貝裝飾
+      let idx = 0;
+      for (let yy = y + 22; yy < y + h - 10; yy += 34, idx++) {
+        ctx.fillStyle = '#702412';
+        ctx.fillRect(x + 3, yy - 1, w - 6, 8);
         ctx.fillStyle = '#ffd166';
-        ctx.fillRect(x + 4, yy, w - 8, 4);
-        ctx.fillStyle = '#852e19';
-        ctx.fillRect(x + 4, yy + 4, w - 8, 2);
+        ctx.fillRect(x + 3, yy, w - 6, 5);
+        ctx.fillStyle = '#fff3bf';
+        ctx.fillRect(x + 6, yy + 1, w * 0.42, 2);
+        // 交叉藤編綁繩
+        ctx.strokeStyle = '#9c361b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let lx = x + 12; lx < x + w - 12; lx += 14) {
+          ctx.moveTo(lx, yy);
+          ctx.lineTo(lx + 5, yy + 5);
+          ctx.moveTo(lx + 5, yy);
+          ctx.lineTo(lx, yy + 5);
+        }
+        ctx.stroke();
+        if (yy + 20 < y + h - 6) {
+          if ((idx + p.decoSeed) % 2 === 0) {
+            drawStarfish(x + w * 0.56, yy + 18, 5.8, '#4de8ff', '#fff3bf');
+          } else {
+            drawScallopShell(x + w * 0.44, yy + 18, 5.5, '#ffe8cc', '#d9480f');
+          }
+        }
       }
     } else if (style === 'desert') {
-      // 古埃及青金石金邊橫帶與聖書體象形刻紋
-      for (let yy = y + 28; yy < y + h - 16; yy += 52) {
-        ctx.fillStyle = '#1d4e89';
-        ctx.fillRect(x + 4, yy, w - 8, 8);
+      // 古埃及青金石綠松石金飾橫帶 + 王室橢圓聖書體護符框（Cartouche）
+      for (let yy = y + 18; yy < y + h - 14; yy += 46) {
         ctx.fillStyle = '#ffe066';
-        ctx.fillRect(x + 4, yy - 2, w - 8, 2);
-        ctx.fillRect(x + 4, yy + 8, w - 8, 2);
-      }
-      ctx.fillStyle = 'rgba(110, 56, 12, 0.55)';
-      const cx = Math.round(x + w * 0.54);
-      for (let yy = y + 10; yy < y + h - 10; yy += 13) {
-        if ((Math.floor(yy) % 3) === 0) {
-          ctx.fillRect(cx - 5, yy, 10, 3);
-        } else {
-          ctx.fillRect(cx - 4, yy, 3, 5);
-          ctx.fillRect(cx + 2, yy + 1, 4, 3);
+        ctx.fillRect(x + 3, yy - 2, w - 6, 12);
+        ctx.fillStyle = '#1d4e89';
+        ctx.fillRect(x + 3, yy, w - 6, 8);
+        // 綠松石與紅玉髓幾何鑲塊
+        for (let bx = x + 7, bi = 0; bx < x + w - 10; bx += 11, bi++) {
+          ctx.fillStyle = bi % 2 === 0 ? '#2ec4b6' : '#e76f51';
+          ctx.fillRect(bx, yy + 2, 6, 4);
+        }
+        // 聖書體橢圓王名框
+        if (yy + 36 < y + h - 4) {
+          const cx = Math.round(x + w * 0.52);
+          const cy = yy + 24;
+          ctx.fillStyle = 'rgba(110, 56, 12, 0.35)';
+          roundRect(ctx, cx - 9, cy - 11, 18, 22, 7);
+          ctx.fill();
+          ctx.strokeStyle = '#ffe066';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          // 太陽圓盤 + 生命之符 Ankh 簡化刻紋
+          ctx.fillStyle = '#ffe066';
+          ctx.beginPath();
+          ctx.arc(cx, cy - 4.5, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(cx - 4, cy + 0.5, 8, 1.8);
+          ctx.fillRect(cx - 1, cy + 0.5, 2, 6.5);
         }
       }
     } else if (style === 'snow') {
-      // 冰晶斜切折射紋與霜花
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-      ctx.lineWidth = 3;
-      for (let yy = y - 20; yy < y + h + 20; yy += 36) {
+      // 極光冰晶稜面折射紋與六角霜雪結晶徽章
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.lineWidth = 2.5;
+      for (let yy = y - 16; yy < y + h + 16; yy += 38) {
         ctx.beginPath();
-        ctx.moveTo(x + 6, yy + 18);
-        ctx.lineTo(x + w - 8, yy);
+        ctx.moveTo(x + 6, yy + 16);
+        ctx.lineTo(x + w * 0.5, yy + 3);
+        ctx.lineTo(x + w - 6, yy + 14);
         ctx.stroke();
+        ctx.strokeStyle = 'rgba(202, 248, 255, 0.32)';
+        ctx.beginPath();
+        ctx.moveTo(x + 10, yy + 22);
+        ctx.lineTo(x + w - 10, yy + 8);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      }
+      for (let yy = y + 24; yy < y + h - 16; yy += 44) {
+        drawSnowflake(x + w * 0.52, yy, 5.5);
       }
     } else if (style === 'graveyard') {
-      // 古石磚縫與橘光神秘符文
-      ctx.fillStyle = 'rgba(15, 6, 28, 0.45)';
+      // 哥德立體石磚倒角、風化細裂縫與發光神秘符文菱章
       let row = 0;
-      for (let yy = y + 18; yy < y + h; yy += 22) {
-        ctx.fillRect(x + 4, yy, w - 8, 2);
-        const jx = x + (row % 2 === 0 ? 24 : 46);
-        ctx.fillRect(jx, yy - 22, 2, 22);
-        row += 1;
+      for (let yy = y + 18; yy < y + h + 18; yy += 20, row++) {
+        ctx.fillStyle = 'rgba(12, 4, 24, 0.55)';
+        ctx.fillRect(x + 3, yy, w - 6, 2.2);
+        ctx.fillStyle = 'rgba(210, 185, 255, 0.2)';
+        ctx.fillRect(x + 4, yy + 2.2, w - 8, 1.5);
+        const jx = x + (row % 2 === 0 ? 22 : 42);
+        ctx.fillStyle = 'rgba(12, 4, 24, 0.52)';
+        ctx.fillRect(jx, yy - 20, 2.2, 20);
+        ctx.fillStyle = 'rgba(210, 185, 255, 0.16)';
+        ctx.fillRect(jx + 2.2, yy - 18, 1.4, 17);
       }
-      ctx.fillStyle = 'rgba(255, 169, 77, 0.78)';
-      for (let yy = y + 28; yy < y + h - 18; yy += 54) {
-        drawMiniGem(x + w * 0.5, yy, 4.5, '#ff922b', '#fff3bf');
+      for (let yy = y + 26; yy < y + h - 16; yy += 48) {
+        const cx = x + w * 0.5;
+        ctx.fillStyle = 'rgba(255, 146, 43, 0.22)';
+        ctx.beginPath();
+        ctx.arc(cx, yy, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        drawMiniGem(cx, yy, 5, '#ff922b', '#fff3bf', '#23123b');
       }
     } else if (style === 'volcano') {
-      // 黑曜石發紅熔岩裂縫
-      ctx.strokeStyle = '#ff5400';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      for (let yy = y + 6; yy < y + h - 6; yy += 34) {
-        ctx.moveTo(x + 14, yy);
-        ctx.lineTo(x + w * 0.52, yy + 12);
-        ctx.lineTo(x + w - 14, yy + 6);
+      // 分岔熾熱熔岩裂脈與黑鐵鉚釘龍鱗束環
+      for (let yy = y + 8; yy < y + h - 8; yy += 38) {
+        ctx.strokeStyle = '#140406';
+        ctx.lineWidth = 5.5;
+        ctx.beginPath();
+        ctx.moveTo(x + 9, yy);
+        ctx.lineTo(x + w * 0.46, yy + 11);
+        ctx.lineTo(x + w - 9, yy + 5);
+        ctx.moveTo(x + w * 0.46, yy + 11);
+        ctx.lineTo(x + w * 0.62, yy + 21);
+        ctx.stroke();
+        ctx.strokeStyle = '#ff5400';
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+        ctx.strokeStyle = '#ffe066';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
       }
-      ctx.stroke();
-      ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    } else if (style === 'sky') {
-      // 古希臘白玉神殿凹槽柱紋與金環
-      ctx.fillStyle = 'rgba(115, 148, 181, 0.38)';
-      for (const gx of [12, 24, 36, 48, 58]) ctx.fillRect(x + gx, y + 4, 3, h - 8);
-      if (h > 44) {
-        const gy = isTop ? y + h - 10 : y + 4;
+      for (let yy = y + 34; yy < y + h - 12; yy += 76) {
+        ctx.fillStyle = '#241217';
+        ctx.fillRect(x + 3, yy, w - 6, 7);
+        ctx.strokeStyle = '#ff6b35';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 3.5, yy + 0.5, w - 7, 6);
         ctx.fillStyle = '#ffd166';
-        ctx.fillRect(x + 4, gy, w - 8, 5);
+        for (const rx of [x + 11, x + w * 0.5, x + w - 11]) ctx.fillRect(rx - 1.5, yy + 2, 3, 3);
+      }
+    } else if (style === 'sky') {
+      // 奧林帕斯白玉神殿立體凹槽柱紋（陰影+亮邊+圓拱收尾）與黃金月桂飾環
+      const fTop = isTop ? y + 3 : y + 13;
+      const fBot = isTop ? y + h - 13 : y + h - 3;
+      if (fBot > fTop + 6) {
+        for (const gx of [11, 22, 33, 44, 54]) {
+          ctx.fillStyle = 'rgba(98, 128, 162, 0.42)';
+          roundRect(ctx, x + gx, fTop, 4.5, fBot - fTop, 2.2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+          ctx.fillRect(x + gx + 3, fTop + 2, 1.5, Math.max(0, fBot - fTop - 4));
+        }
+      }
+      if (h > 26) {
+        const gy = isTop ? y + h - 10 : y + 4;
+        ctx.fillStyle = '#c9971c';
+        ctx.fillRect(x + 3, gy - 1, w - 6, 7);
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(x + 3, gy, w - 6, 5);
+        ctx.fillStyle = '#fff9db';
+        for (let lx = x + 8; lx < x + w - 10; lx += 9) ctx.fillRect(lx, gy + 1.5, 5, 2);
       }
     } else if (style === 'amethyst' || style === 'crystal') {
-      // 水晶切面稜線與閃爍寶石
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-      ctx.lineWidth = 2;
-      for (let yy = y + 12; yy < y + h - 12; yy += 34) {
+      // 立體多邊形水晶切面網格與雙色菱晶寶石
+      for (let yy = y + 8; yy < y + h - 10; yy += 32) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
         ctx.beginPath();
-        ctx.moveTo(x + 10, yy);
+        ctx.moveTo(x + 7, yy);
         ctx.lineTo(x + w * 0.5, yy + 14);
-        ctx.lineTo(x + w - 10, yy);
+        ctx.lineTo(x + 7, yy + 28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(116, 192, 252, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(x + w - 7, yy);
+        ctx.lineTo(x + w * 0.5, yy + 14);
+        ctx.lineTo(x + w - 7, yy + 28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x + 7, yy);
+        ctx.lineTo(x + w * 0.5, yy + 14);
+        ctx.lineTo(x + w - 7, yy);
+        ctx.moveTo(x + w * 0.5, yy + 14);
+        ctx.lineTo(x + w * 0.5, yy + 32);
         ctx.stroke();
-        drawMiniGem(x + w * 0.5, yy + 22, 4.5, '#4de8ff');
+        drawMiniGem(x + w * 0.5, yy + 14, 4.8, '#4de8ff', '#ffffff', '#3b2080');
       }
     } else if (style === 'gold' || style === 'royal') {
-      // 黃金皇家雕花斜光與紅藍寶石鑲嵌
+      // 皇室斜向金屬流光、菱格金雕紋與金框紅藍寶石鑲嵌
       const bandCol = style === 'gold' ? '#fff3bf' : '#ffd166';
-      const gemA = style === 'gold' ? '#ff4d6d' : '#ff6b6b';
-      const gemB = '#4de8ff';
-      for (let yy = y + 22; yy < y + h - 16; yy += 40) {
+      const bezelCol = style === 'gold' ? '#92400e' : '#043829';
+      const gemA = style === 'gold' ? '#ff3b6b' : '#ff5c77';
+      const gemB = '#38d9ff';
+      // 斜向金屬光澤帶
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      for (let yy = y - 20; yy < y + h + 20; yy += 56) {
+        ctx.beginPath();
+        ctx.moveTo(x + 4, yy + 18);
+        ctx.lineTo(x + w - 4, yy - 6);
+        ctx.lineTo(x + w - 4, yy + 4);
+        ctx.lineTo(x + 4, yy + 28);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 細緻菱格雕紋
+      ctx.strokeStyle = style === 'gold' ? 'rgba(146, 64, 14, 0.28)' : 'rgba(255, 209, 102, 0.28)';
+      ctx.lineWidth = 1.2;
+      for (let yy = y + 6; yy < y + h - 8; yy += 38) {
+        ctx.beginPath();
+        ctx.moveTo(x + 12, yy + 12);
+        ctx.lineTo(x + w * 0.5, yy + 2);
+        ctx.lineTo(x + w - 12, yy + 12);
+        ctx.stroke();
+      }
+      for (let yy = y + 22; yy < y + h - 14; yy += 38) {
+        ctx.fillStyle = bezelCol;
+        ctx.fillRect(x + 4, yy - 1, w - 8, 7);
         ctx.fillStyle = bandCol;
-        ctx.fillRect(x + 4, yy, w - 8, 4);
-        drawMiniGem(x + w * 0.5, yy + 2, 5.5, (Math.floor(yy) % 2 === 0) ? gemA : gemB);
+        ctx.fillRect(x + 4, yy, w - 8, 5);
+        drawMiniGem(x + w * 0.5, yy + 2.5, 5.8, Math.floor(yy / 38) % 2 === 0 ? gemA : gemB, '#ffffff', '#ffd43b');
       }
     } else if (style === 'ring') {
-      // 霓虹彩虹飾帶
+      // 霓虹星門能量環帶與脈衝節點
       const cols = ['#ff5ec8', '#ffd43b', '#4de8ff'];
-      for (let yy = y + 24, i = 0; yy < y + h - 12; yy += 38, i++) {
-        ctx.fillStyle = cols[i % cols.length];
-        ctx.fillRect(x + 4, yy, w - 8, 3.5);
+      for (let yy = y + 20, i = 0; yy < y + h - 10; yy += 34, i++) {
+        const c = cols[i % cols.length];
+        ctx.fillStyle = 'rgba(10, 14, 48, 0.55)';
+        ctx.fillRect(x + 4, yy - 1, w - 8, 6.5);
+        ctx.fillStyle = c;
+        ctx.fillRect(x + 4, yy, w - 8, 4);
+        drawMiniGem(x + w * 0.5, yy + 2, 4, '#fff9db', '#ffffff', c);
       }
-    } else if (style === 'spike' || style === 'moving') {
-      // 工業裝甲接縫與雙排鉚釘
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
-      for (let yy = y + 28; yy < y + h - 8; yy += 36) ctx.fillRect(x + 4, yy, w - 8, 2.5);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-      for (let yy = y + 14; yy < y + h - 10; yy += 24) {
-        ctx.fillRect(x + 8, yy, 3, 3);
-        ctx.fillRect(x + w - 11, yy, 3, 3);
+    } else if (style === 'moving') {
+      // 蒸氣龐克黃銅液壓側軌與機械裝甲橫縫
+      ctx.fillStyle = 'rgba(4, 38, 28, 0.45)';
+      ctx.fillRect(x + 6, y, 5, h);
+      ctx.fillRect(x + w - 11, y, 5, h);
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(x + 7.5, y, 2, h);
+      ctx.fillRect(x + w - 9.5, y, 2, h);
+      for (let yy = y + 22; yy < y + h - 8; yy += 30) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.fillRect(x + 11, yy, w - 22, 2.5);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fillRect(x + 11, yy + 2.5, w - 22, 1.2);
+      }
+    } else if (style === 'spike') {
+      // 重裝交叉強化鋼樑（X 型骨架）與雙排立體鋼鉚釘
+      ctx.strokeStyle = 'rgba(33, 37, 41, 0.32)';
+      ctx.lineWidth = 2;
+      for (let yy = y + 8; yy < y + h - 22; yy += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x + 12, yy + 3);
+        ctx.lineTo(x + w - 12, yy + 25);
+        ctx.moveTo(x + w - 12, yy + 3);
+        ctx.lineTo(x + 12, yy + 25);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+        ctx.fillRect(x + 4, yy + 28, w - 8, 2.5);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fillRect(x + 4, yy + 30.5, w - 8, 1.2);
+      }
+      for (let yy = y + 12; yy < y + h - 8; yy += 16) {
+        for (const rx of [x + 8, x + w - 11]) {
+          ctx.fillStyle = '#212529';
+          ctx.fillRect(rx, yy, 3.8, 3.8);
+          ctx.fillStyle = '#f8f9fa';
+          ctx.fillRect(rx + 0.5, yy + 0.5, 2, 2);
+        }
       }
     }
 
     ctx.restore();
   }
 
-  // 管口環圈（Cap）專屬立體裝飾
+  // 管口環圈（Cap）專屬立體浮雕裝飾
   function drawCapDecor(p, x, y, w, h, style, isTop) {
     if (style === 'day' || style === 'sakura') {
-      const flw = style === 'sakura' ? '#ffe5ec' : '#ffd43b';
-      const flw2 = '#ff8fab';
-      drawMiniFlower(x + 14, y + h * 0.5, flw);
-      drawMiniFlower(x + w - 15, y + h * 0.5, flw2);
+      // 繁花嫩葉花環（左、中、右三朵五瓣花與對稱綠葉）
+      const leafCol = style === 'sakura' ? '#ffb3c6' : '#8ce99a';
+      const veinCol = style === 'sakura' ? '#a61e4d' : '#1b6e2d';
+      const flwA = style === 'sakura' ? '#fff0f6' : '#ffd43b';
+      const flwB = style === 'sakura' ? '#ff85a1' : '#ff8fab';
+      const cy = y + h * 0.5;
+      for (const fx of [x + 15, x + w * 0.5, x + w - 15]) {
+        drawMiniLeaf(fx - 6, cy + 1, -0.35, leafCol, veinCol);
+        drawMiniLeaf(fx + 6, cy + 1, 0.35, leafCol, veinCol);
+      }
+      drawMiniFlower(x + 15, cy, flwA, '#fff3bf', 4.6);
+      drawMiniFlower(x + w * 0.5, cy, flwB, '#fff3bf', 5.2);
+      drawMiniFlower(x + w - 15, cy, flwA, '#fff3bf', 4.6);
     } else if (style === 'night') {
-      // 管口發光青苔
+      // 垂墜波浪螢光青苔簾與發光孢子珠
+      const my = isTop ? y + h - 5 : y + 1;
+      const dir = isTop ? 1 : -1;
+      ctx.fillStyle = '#20c997';
+      ctx.fillRect(x + 5, my, w - 10, 4);
       ctx.fillStyle = '#63e6be';
-      const my = isTop ? y + h - 4 : y + 1;
-      for (let mx = x + 8; mx < x + w - 12; mx += 14) ctx.fillRect(mx, my, 8, 3);
+      for (let mx = x + 9, i = 0; mx < x + w - 8; mx += 9, i++) {
+        const drop = (i % 2 === 0 ? 4.5 : 2.5) * dir;
+        ctx.beginPath();
+        ctx.arc(mx, isTop ? y + h - 2 : y + 3, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(mx - 1.2, isTop ? y + h - 2 : y + 3 + drop, 2.4, Math.abs(drop));
+      }
+      ctx.fillStyle = '#e6fcf5';
+      for (let mx = x + 13; mx < x + w - 12; mx += 18) ctx.fillRect(mx, y + h * 0.5 - 1.5, 3, 3);
     } else if (style === 'city') {
-      // 霓虹指示燈列
-      const blink = Math.sin(game.time * 7 + p.phase) > 0;
-      for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = (i % 2 === 0) === blink ? '#22d3ee' : '#ff4fd8';
-        ctx.fillRect(x + 12 + i * 18, y + h * 0.5 - 2.5, 9, 5);
+      // 動態序列跑馬霓虹格柵與雙色邊框燈條
+      ctx.fillStyle = '#090620';
+      roundRect(ctx, x + 8, y + h * 0.5 - 5, w - 16, 10, 3);
+      ctx.fill();
+      const step = Math.floor(game.time * 8 + p.phase);
+      for (let i = 0; i < 5; i++) {
+        const active = (i + step) % 2 === 0;
+        ctx.fillStyle = active ? '#22d3ee' : '#ff4fd8';
+        ctx.fillRect(x + 12 + i * 11, y + h * 0.5 - 2.5, 7, 5);
+        if (active) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(x + 13 + i * 11, y + h * 0.5 - 1.5, 3, 2);
+        }
+      }
+    } else if (style === 'space') {
+      // 太空艙對接警示信標燈與金屬夾具
+      ctx.fillStyle = '#1b2447';
+      ctx.fillRect(x + 8, y + h * 0.5 - 4, w - 16, 8);
+      const pulse = 0.55 + 0.45 * Math.sin(game.time * 6 + p.phase);
+      for (const lx of [x + 15, x + w * 0.5, x + w - 15]) {
+        ctx.fillStyle = `rgba(77, 232, 255, ${pulse})`;
+        ctx.beginPath();
+        ctx.arc(lx, y + h * 0.5, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(lx - 1, y + h * 0.5 - 1.5, 2, 2);
       }
     } else if (style === 'sunset') {
-      // 小海星裝飾
-      drawMiniGem(x + w * 0.5, y + h * 0.5, 5, '#4de8ff', '#fff3bf');
+      // 黃金竹編邊條 + 珊瑚海星與小珍珠貝
       ctx.fillStyle = '#ffd166';
-      ctx.fillRect(x + 4, isTop ? y + 2 : y + h - 5, w - 8, 3);
+      ctx.fillRect(x + 3, isTop ? y + 2 : y + h - 5, w - 6, 3);
+      drawScallopShell(x + 16, y + h * 0.5, 4.8, '#fff3bf', '#d9480f');
+      drawStarfish(x + w * 0.5, y + h * 0.5, 6, '#4de8ff', '#fff3bf');
+      drawScallopShell(x + w - 16, y + h * 0.5, 4.8, '#fff3bf', '#d9480f');
     } else if (style === 'desert') {
-      // 黃金蓮花柱頭飾條與青金石寶石
+      // 古埃及彩繪蓮花瓣柱頭（青金石/綠松石/黃金交替花瓣）與有翼太陽寶石
+      for (let px = x + 6, i = 0; px < x + w - 10; px += 9, i++) {
+        ctx.fillStyle = i % 3 === 0 ? '#1d4e89' : i % 3 === 1 ? '#2ec4b6' : '#e76f51';
+        ctx.fillRect(px, y + 5, 6, h - 10);
+      }
       ctx.fillStyle = '#ffe066';
-      ctx.fillRect(x + 3, y + 3, w - 6, 4);
-      ctx.fillRect(x + 3, y + h - 7, w - 6, 4);
-      drawMiniGem(x + w * 0.5, y + h * 0.5, 5, '#1d4e89', '#4de8ff');
+      ctx.fillRect(x + 3, y + 2.5, w - 6, 3.5);
+      ctx.fillRect(x + 3, y + h - 6, w - 6, 3.5);
+      // 中央黃金太陽翼飾
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(x + w * 0.5 - 13, y + h * 0.5 - 2, 26, 4);
+      drawMiniGem(x + w * 0.5, y + h * 0.5, 5.2, '#1d4e89', '#74f2ff', '#ffe066');
     } else if (style === 'snow') {
       if (!isTop) {
-        // 下方管口覆蓋蓬鬆白雪層
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 2, y + 1, w - 4, 6);
-        for (let sx = x + 10; sx < x + w - 10; sx += 14) {
+        // 下方管口：雙層蓬鬆積雪層（冰藍底影 + 純白圓弧雪堆）
+        ctx.fillStyle = '#caf0f8';
+        ctx.fillRect(x + 2, y + 1, w - 4, 7.5);
+        for (let sx = x + 9; sx < x + w - 6; sx += 12) {
           ctx.beginPath();
-          ctx.arc(sx, y + 7, 5, 0, Math.PI);
+          ctx.arc(sx, y + 8.5, 5.5, 0, Math.PI);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 2, y + 1, w - 4, 5.5);
+        for (let sx = x + 9; sx < x + w - 6; sx += 12) {
+          ctx.beginPath();
+          ctx.arc(sx, y + 6.5, 5, 0, Math.PI);
           ctx.fill();
         }
       } else {
-        // 上方管口邊緣晶瑩小冰柱（控制在管口厚度與外側邊角，不影響安全通道判定）
-        ctx.fillStyle = '#e3fafc';
-        for (const ix of [x + 5, x + 13, x + w - 14, x + w - 6]) {
+        // 上方管口：長短錯落的晶瑩稜面冰柱（附亮白高光邊，控制於外側邊緣不影響安全通道）
+        for (const [ix, len, hw] of [
+          [x + 5, 11, 3.2],
+          [x + 12, 7, 2.6],
+          [x + 18, 9, 2.8],
+          [x + w - 18, 8, 2.8],
+          [x + w - 12, 11, 3.2],
+          [x + w - 5, 7, 2.6],
+        ]) {
+          ctx.fillStyle = '#99e9f2';
           ctx.beginPath();
-          ctx.moveTo(ix - 3, y + h - 2);
-          ctx.lineTo(ix + 3, y + h - 2);
-          ctx.lineTo(ix, y + h + 8);
+          ctx.moveTo(ix - hw, y + h - 2);
+          ctx.lineTo(ix + hw, y + h - 2);
+          ctx.lineTo(ix, y + h + len);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(ix - hw * 0.85, y + h - 2);
+          ctx.lineTo(ix, y + h - 2);
+          ctx.lineTo(ix - 0.3, y + h + len * 0.85);
           ctx.closePath();
           ctx.fill();
         }
       }
+      drawMiniGem(x + w * 0.5, y + h * 0.5, 4.6, '#e3fafc', '#ffffff', '#1c7ed6');
     } else if (style === 'graveyard') {
-      // 管角銀白蜘蛛網
-      const cy = isTop ? y : y + h;
+      // 多層放射銀白蜘蛛網 + 下管角搖曳小蠟燭
+      const cy = isTop ? y + 1 : y + h - 1;
       const dir = isTop ? -1 : 1;
-      ctx.strokeStyle = 'rgba(235, 225, 255, 0.5)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(238, 230, 255, 0.58)';
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(x + 5, cy);
-      ctx.lineTo(x + 18, cy + dir * 13);
-      ctx.moveTo(x + 5, cy + dir * 7);
-      ctx.quadraticCurveTo(x + 12, cy + dir * 7, x + 13, cy);
+      for (const [tx, ty] of [[x + 20, cy + dir * 15], [x + 14, cy + dir * 17], [x + 22, cy + dir * 8]]) {
+        ctx.moveTo(x + 4, cy);
+        ctx.lineTo(tx, ty);
+      }
+      for (const rr of [7, 13]) {
+        ctx.moveTo(x + 4, cy + dir * rr);
+        ctx.quadraticCurveTo(x + 4 + rr * 0.85, cy + dir * rr * 0.85, x + 4 + rr, cy);
+      }
       ctx.stroke();
+      drawMiniGem(x + w * 0.5, y + h * 0.5, 4.8, '#ff922b', '#fff3bf', '#1f0f38');
+      if (!isTop) {
+        // 右側管緣迷你蠟燭與搖曳燭火
+        const cx2 = x + w - 12;
+        ctx.fillStyle = '#f8f0fc';
+        ctx.fillRect(cx2 - 2.2, y - 6, 4.4, 7);
+        const sway = Math.sin(game.time * 11 + p.phase) * 0.9;
+        ctx.fillStyle = 'rgba(255, 146, 43, 0.45)';
+        ctx.beginPath();
+        ctx.arc(cx2 + sway, y - 9.5, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffd43b';
+        ctx.beginPath();
+        ctx.ellipse(cx2 + sway, y - 9.5, 1.8, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (style === 'volcano') {
-      // 鍛鐵赤金箍環與火紅鉚釘
-      ctx.fillStyle = '#ff6b35';
-      ctx.fillRect(x + 4, y + h * 0.5 - 2, w - 8, 4);
-      ctx.fillStyle = '#ffd166';
-      for (const rx of [x + 10, x + w * 0.5, x + w - 10]) ctx.fillRect(rx - 2, y + h * 0.5 - 2, 4, 4);
+      // 鍛造黑鐵龍牙箍與熾熱熔岩散熱孔
+      ctx.fillStyle = '#1c0b0e';
+      ctx.fillRect(x + 4, y + h * 0.5 - 4.5, w - 8, 9);
+      ctx.fillStyle = '#ff5400';
+      for (let vx = x + 10; vx < x + w - 12; vx += 13) {
+        ctx.fillRect(vx, y + h * 0.5 - 2.5, 7, 5);
+        ctx.fillStyle = '#ffe066';
+        ctx.fillRect(vx + 1.5, y + h * 0.5 - 1.2, 4, 2.4);
+        ctx.fillStyle = '#ff5400';
+      }
     } else if (style === 'sky') {
-      // 神殿黃金桂冠柱頭邊飾
-      ctx.fillStyle = '#ffd166';
-      ctx.fillRect(x + 2, y + 2, w - 4, 4);
-      ctx.fillRect(x + 2, y + h - 6, w - 4, 4);
-      drawMiniGem(x + w * 0.5, y + h * 0.5, 4.5, '#48cae4');
+      // 愛奧尼亞式黃金螺旋渦卷柱頭（Ionic Volutes）+ 天空藍寶石翼徽
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(x + 2, y + 2, w - 4, 3.5);
+      ctx.fillRect(x + 2, y + h - 5.5, w - 4, 3.5);
+      for (const sx of [x + 8, x + w - 8]) {
+        ctx.fillStyle = '#ffd43b';
+        ctx.beginPath();
+        ctx.arc(sx, y + h * 0.5, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#9c6f08';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(sx, y + h * 0.5, 4.4, 0, Math.PI * 1.65);
+        ctx.stroke();
+        ctx.fillStyle = '#fff9db';
+        ctx.beginPath();
+        ctx.arc(sx, y + h * 0.5, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(x + w * 0.5 - 11, y + h * 0.5 - 1.8, 22, 3.6);
+      drawMiniGem(x + w * 0.5, y + h * 0.5, 5, '#38d9ff', '#ffffff', '#ffd43b');
     } else if (style === 'gold' || style === 'royal') {
-      // 皇冠金邊與三顆璀璨寶石
+      // 皇家浮雕金邊與三顆金座璀璨寶石
       ctx.fillStyle = '#fff3bf';
       ctx.fillRect(x + 3, y + 2, w - 6, 3.5);
       ctx.fillRect(x + 3, y + h - 5.5, w - 6, 3.5);
-      drawMiniGem(x + 16, y + h * 0.5, 4.5, '#4de8ff');
-      drawMiniGem(x + w * 0.5, y + h * 0.5, 5.5, '#ff4d6d');
-      drawMiniGem(x + w - 16, y + h * 0.5, 4.5, '#4de8ff');
+      drawMiniGem(x + 16, y + h * 0.5, 4.6, '#38d9ff', '#ffffff', '#ffd43b');
+      drawMiniGem(x + w * 0.5, y + h * 0.5, 5.8, '#ff3b6b', '#ffffff', '#fff3bf');
+      drawMiniGem(x + w - 16, y + h * 0.5, 4.6, '#38d9ff', '#ffffff', '#ffd43b');
     } else if (style === 'crystal' || style === 'amethyst') {
-      // 水晶稜角冠飾
+      // 水晶尖晶冠冕與菱晶簇
+      const edgeY = isTop ? y + 2 : y + h - 2;
+      const dir = isTop ? -1 : 1;
       ctx.fillStyle = '#e5dbff';
-      for (let cx = x + 12; cx < x + w - 10; cx += 16) {
-        drawMiniGem(cx, y + h * 0.5, 4.5, '#74c0fc');
+      for (let cx = x + 10; cx <= x + w - 10; cx += 11) {
+        ctx.beginPath();
+        ctx.moveTo(cx - 4, edgeY);
+        ctx.lineTo(cx + 4, edgeY);
+        ctx.lineTo(cx, edgeY + dir * 4.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+      for (const [cx, r, col] of [[x + 16, 4.4, '#74c0fc'], [x + w * 0.5, 5.4, '#4de8ff'], [x + w - 16, 4.4, '#74c0fc']]) {
+        drawMiniGem(cx, y + h * 0.5, r, col, '#ffffff', '#e5dbff');
       }
     } else if (style === 'ring') {
-      // 霓虹雙色能量箍
+      // 霓虹星環發射器導角與能量核心
       ctx.fillStyle = '#4de8ff';
-      ctx.fillRect(x + 4, y + 3, w - 8, 3);
+      ctx.fillRect(x + 4, y + 2.5, w - 8, 3);
       ctx.fillStyle = '#ff5ec8';
-      ctx.fillRect(x + 4, y + h - 6, w - 8, 3);
+      ctx.fillRect(x + 4, y + h - 5.5, w - 8, 3);
+      drawMiniGem(x + w * 0.5, y + h * 0.5, 5, '#ffd43b', '#ffffff', '#4de8ff');
     } else if (style === 'moving') {
-      // 兩側轉動的黃銅機械齒輪
-      const ang = game.time * 2.6 + p.phase;
-      drawMiniGear(x + 7, y + h * 0.5, 5.5, ang, '#ffd43b', '#087f5b');
-      drawMiniGear(x + w - 7, y + h * 0.5, 5.5, -ang, '#ffd43b', '#087f5b');
+      // 雙側嚙合運轉的大小黃銅與紅銅機械齒輪組
+      const ang = game.time * 2.8 + p.phase;
+      drawMiniGear(x + 7, y + h * 0.5 + 1, 6.2, ang, '#ffd43b', '#e67700', '#087f5b');
+      drawMiniGear(x + 17, y + h * 0.5 - 3, 4.2, -ang * 1.45, '#ff922b', '#a61e4d', '#087f5b');
+      drawMiniGear(x + w - 7, y + h * 0.5 + 1, 6.2, -ang, '#ffd43b', '#e67700', '#087f5b');
+      drawMiniGear(x + w - 17, y + h * 0.5 - 3, 4.2, ang * 1.45, '#ff922b', '#a61e4d', '#087f5b');
     } else if (style === 'spike') {
-      // 重裝六角鋼釘
-      for (const rx of [x + 10, x + 28, x + w - 28, x + w - 10]) {
-        ctx.fillStyle = '#343a40';
-        ctx.fillRect(rx - 3, y + h * 0.5 - 3, 6, 6);
-        ctx.fillStyle = '#f8f9fa';
-        ctx.fillRect(rx - 2, y + h * 0.5 - 2, 3, 3);
+      // 重裝裝甲夾具與立體六角螺栓
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.fillRect(x + 4, y + h * 0.5 - 4.5, w - 8, 9);
+      for (const rx of [x + 11, x + 27, x + w - 27, x + w - 11]) {
+        ctx.fillStyle = '#212529';
+        ctx.fillRect(rx - 3.5, y + h * 0.5 - 3.5, 7, 7);
+        ctx.fillStyle = '#adb5bd';
+        ctx.fillRect(rx - 2.5, y + h * 0.5 - 2.5, 5, 5);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx - 2, y + h * 0.5 - 2, 2, 2);
       }
     } else {
-      // 通用金屬角釘
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-      ctx.fillRect(x + 7, y + h * 0.5 - 2, 4, 4);
-      ctx.fillRect(x + w - 11, y + h * 0.5 - 2, 4, 4);
+      // 精緻雙側金屬高光角釘
+      for (const rx of [x + 9, x + w - 9]) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.fillRect(rx - 2.5, y + h * 0.5 - 2, 5, 5);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.fillRect(rx - 2, y + h * 0.5 - 2.5, 4, 4);
+      }
     }
   }
 
-  // 像素風格的管道：分段色帶（不用平滑漸層）、高光條、深色外框 + 主題裝飾
+  // 立體圓柱水管管身：多階圓柱反光帶、右側邊緣反光、管口環圈投射陰影與頸圈 + 主題裝飾
   function drawPipeSegment(x, y, w, h, pal, p, style, isTop) {
     if (h <= 0) return;
     ctx.fillStyle = pal.edge;
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = pal.dark;
-    ctx.fillRect(x + 4, y, w - 12, h);
+    ctx.fillRect(x + 4, y, w - 10, h);
     ctx.fillStyle = pal.light;
-    ctx.fillRect(x + 10, y, w * 0.38, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.fillRect(x + 14, y, 6, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fillRect(x + 24, y, 3, h);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.fillRect(x + w - 14, y, 6, h);
+    ctx.fillRect(x + 9, y, Math.round(w * 0.42), h);
+    // 主高光帶 + 核心亮線 + 副高光細線
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.fillRect(x + 13, y, 7, h);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.fillRect(x + 15, y, 3, h);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.fillRect(x + 23, y, 2.5, h);
+    // 右側圓柱背光暗部 + 右緣微反光（Bounce Light，強化 3D 圓柱立體感）
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+    ctx.fillRect(x + w - 16, y, 9, h);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(x + w - 6.5, y, 3, h);
+
     drawShaftDecor(p, x, y, w, h, style, isTop);
-    ctx.fillStyle = pal.rim || 'rgba(6, 20, 12, 0.85)';
+
+    // 管口環圈與管身交界處的立體投射陰影與頸部浮雕線
+    if (isTop) {
+      const sh = Math.min(8, h);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.fillRect(x + 3, y + h - Math.min(5, sh), w - 6, Math.min(5, sh));
+      if (h > 8) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.fillRect(x + 4, y + h - 7, w - 8, 2);
+      }
+    } else {
+      const sh = Math.min(10, h);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+      ctx.fillRect(x + 3, y, w - 6, Math.min(5, sh));
+      if (h > 5) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        ctx.fillRect(x + 3, y + 5, w - 6, Math.min(4, h - 5));
+      }
+      if (h > 11) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+        ctx.fillRect(x + 4, y + 9, w - 8, 2);
+      }
+    }
+
+    ctx.fillStyle = pal.rim || 'rgba(6, 20, 12, 0.88)';
     ctx.fillRect(x, y, 3, h);
     ctx.fillRect(x + w - 3, y, 3, h);
   }
 
   function drawCap(x, y, w, h, pal, hazard, p, style, isTop) {
-    ctx.fillStyle = pal.cap;
+    // 環圈本體多階圓柱明暗
+    ctx.fillStyle = pal.edge;
     ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = pal.cap;
+    ctx.fillRect(x + 4, y, w - 9, h);
     ctx.fillStyle = pal.light;
-    ctx.fillRect(x + 6, y + 3, w * 0.4, h - 8);
-    ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    ctx.fillRect(x + 10, y + 3, 6, h - 8);
+    ctx.fillRect(x + 8, y + 2, Math.round(w * 0.42), h - 5);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.fillRect(x + 12, y + 2, 7, h - 5);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.fillRect(x + 22, y + 2, 2.5, h - 5);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.fillRect(x + w - 15, y + 2, 8, h - 4);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(x + w - 6.5, y + 2, 3, h - 4);
+
     if (hazard) {
-      // 移動管道：黃黑警示條紋
+      // 移動管道：嵌入式金屬框黃黑警示斜紋（保留上下金屬倒角邊，質感更精緻）
       ctx.save();
       ctx.beginPath();
-      ctx.rect(x, y, w, h);
+      ctx.rect(x + 4, y + 5, w - 8, h - 10);
       ctx.clip();
+      ctx.fillStyle = 'rgba(12, 24, 20, 0.72)';
+      ctx.fillRect(x + 4, y + 5, w - 8, h - 10);
       ctx.fillStyle = '#fcc419';
-      for (let sx = x - h; sx < x + w; sx += 16) {
+      for (let sx = x - h; sx < x + w; sx += 15) {
         ctx.beginPath();
         ctx.moveTo(sx, y + h);
-        ctx.lineTo(sx + 8, y + h);
-        ctx.lineTo(sx + 8 + h, y);
+        ctx.lineTo(sx + 7.5, y + h);
+        ctx.lineTo(sx + 7.5 + h, y);
         ctx.lineTo(sx + h, y);
         ctx.fill();
       }
       ctx.restore();
     } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.14)';
-      ctx.fillRect(x + 4, y + 3, w - 8, 4);
+      // 上緣立體亮倒角與內凹飾線
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+      ctx.fillRect(x + 3, y + 2.5, w - 6, 3);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+      ctx.fillRect(x + 4, y + 5.5, w - 8, 1.5);
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.fillRect(x, y + h - 4, w, 4);
-    ctx.strokeStyle = pal.rim || 'rgba(6, 20, 12, 0.85)';
+
+    // 下緣厚實暗倒角與銳利外框
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.fillRect(x + 2, y + h - 4.5, w - 4, 3);
+    ctx.strokeStyle = pal.rim || 'rgba(6, 20, 12, 0.88)';
     ctx.lineWidth = 3;
     ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
     drawCapDecor(p, x, y, w, h, style, isTop);
@@ -5573,46 +6117,93 @@
     drawCap(p.x - co, bottom, pw + co * 2, ch, pal, p.kind === 'moving', p, style, false);
 
     if (p.kind === 'gold') {
-      // 黃金獎勵管：開口處閃爍星芒提示有獎勵
-      const tw = 0.5 + 0.5 * Math.sin(game.time * 6 + p.phase);
-      ctx.fillStyle = `rgba(255, 249, 219, ${0.45 + tw * 0.5})`;
-      for (const [dx, dy] of [[-18, -p.gap * 0.24], [18, p.gap * 0.22], [0, 0]]) {
-        ctx.fillRect(cx + dx - 5, p.center + dy - 1, 10, 2);
-        ctx.fillRect(cx + dx - 1, p.center + dy - 5, 2, 10);
+      // 黃金獎勵管：開口處璀璨四角星芒與金粉微光提示有豐厚獎勵
+      for (const [dx, dy, ph, sz] of [
+        [-18, -p.gap * 0.24, 0, 6],
+        [18, p.gap * 0.22, 1.8, 5.5],
+        [0, 0, 3.4, 7],
+      ]) {
+        const tw = 0.45 + 0.55 * Math.sin(game.time * 6.5 + p.phase + ph);
+        const sx = cx + dx;
+        const sy = p.center + dy;
+        const r = sz * (0.75 + tw * 0.35);
+        ctx.fillStyle = `rgba(255, 212, 59, ${0.28 + tw * 0.35})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 251, 226, ${0.55 + tw * 0.45})`;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - r);
+        ctx.lineTo(sx + r * 0.24, sy - r * 0.24);
+        ctx.lineTo(sx + r, sy);
+        ctx.lineTo(sx + r * 0.24, sy + r * 0.24);
+        ctx.lineTo(sx, sy + r);
+        ctx.lineTo(sx - r * 0.24, sy + r * 0.24);
+        ctx.lineTo(sx - r, sy);
+        ctx.lineTo(sx - r * 0.24, sy - r * 0.24);
+        ctx.closePath();
+        ctx.fill();
       }
     } else if (p.kind === 'crystal') {
-      // 水晶呼吸開合管：兩端水晶能量連線與開合方向小箭頭
+      // 水晶呼吸開合管：上下水晶能量束、流動光粒與雙層開合方向箭頭
       const opening = Math.cos(p.t * CONFIG.crystalSpeed + p.phase) >= 0;
-      ctx.strokeStyle = 'rgba(208, 191, 255, 0.36)';
+      ctx.strokeStyle = 'rgba(180, 155, 255, 0.34)';
       ctx.lineWidth = 2;
-      ctx.setLineDash([4, 6]);
+      ctx.setLineDash([5, 6]);
       ctx.beginPath();
-      ctx.moveTo(cx, top);
-      ctx.lineTo(cx, bottom);
+      ctx.moveTo(cx, top + 2);
+      ctx.lineTo(cx, bottom - 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(229, 219, 255, 0.85)';
-      for (const [yy, dir] of [[top + 14, opening ? -1 : 1], [bottom - 14, opening ? 1 : -1]]) {
+      // 沿光束流動的魔法光點
+      const span = Math.max(24, bottom - top - 24);
+      for (let i = 0; i < 2; i++) {
+        const prog = ((game.time * 0.85 + p.phase * 0.2 + i * 0.5) % 1);
+        const my = top + 12 + (opening ? Math.abs(prog - 0.5) * 2 : 1 - Math.abs(prog - 0.5) * 2) * (span * 0.5);
+        ctx.fillStyle = '#74f2ff';
         ctx.beginPath();
-        ctx.moveTo(cx - 7, yy - dir * 3);
-        ctx.lineTo(cx + 7, yy - dir * 3);
-        ctx.lineTo(cx, yy + dir * 5);
+        ctx.arc(cx, my, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const [yy, dir] of [[top + 14, opening ? -1 : 1], [bottom - 14, opening ? 1 : -1]]) {
+        ctx.fillStyle = 'rgba(95, 61, 196, 0.7)';
+        ctx.beginPath();
+        ctx.moveTo(cx - 8.5, yy - dir * 3.5);
+        ctx.lineTo(cx + 8.5, yy - dir * 3.5);
+        ctx.lineTo(cx, yy + dir * 6.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#f3f0ff';
+        ctx.beginPath();
+        ctx.moveTo(cx - 6.5, yy - dir * 2.5);
+        ctx.lineTo(cx + 6.5, yy - dir * 2.5);
+        ctx.lineTo(cx, yy + dir * 4.8);
         ctx.closePath();
         ctx.fill();
       }
     } else if (p.kind === 'ring') {
-      // 霓虹光環水管：開口中央懸浮的立體雙色能量環
+      // 霓虹光環水管：上下能量投射束 + 立體多層電漿星環與四顆旋轉光珠
       if (!p.ringTaken || p.ringPop < 1) {
         const pop = p.ringTaken ? p.ringPop : 0;
         const rr = (CONFIG.ringRadius - 6) * (1 + pop * 0.55);
-        const rx = Math.max(12, rr * 0.42);
+        const rx = Math.max(13, rr * 0.44);
         ctx.save();
-        ctx.translate(cx, p.center);
         ctx.globalAlpha = 1 - pop;
+        // 上下管口至光環的微光牽引線
+        ctx.strokeStyle = 'rgba(77, 232, 255, 0.24)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, top);
+        ctx.lineTo(cx, p.center - rr - 3);
+        ctx.moveTo(cx, bottom);
+        ctx.lineTo(cx, p.center + rr + 3);
+        ctx.stroke();
+
+        ctx.translate(cx, p.center);
         for (const [lw, col, scale] of [
-          [7, 'rgba(255, 94, 200, 0.35)', 1.06],
-          [4, '#4de8ff', 1],
-          [2, '#fff9db', 0.9],
+          [9, 'rgba(255, 94, 200, 0.28)', 1.08],
+          [5, '#4de8ff', 1],
+          [2.4, '#fff9db', 0.92],
         ]) {
           ctx.strokeStyle = col;
           ctx.lineWidth = lw;
@@ -5620,49 +6211,76 @@
           ctx.ellipse(0, 0, rx * scale, rr * scale, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
-        // 環上旋轉光點
         const a = game.time * 4 + p.phase;
-        ctx.fillStyle = '#ffd43b';
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * rx, Math.sin(a) * rr, 4, 0, Math.PI * 2);
-        ctx.arc(Math.cos(a + Math.PI) * rx, Math.sin(a + Math.PI) * rr, 3.5, 0, Math.PI * 2);
-        ctx.fill();
+        for (let i = 0; i < 4; i++) {
+          const ang = a + (i * Math.PI) / 2;
+          ctx.fillStyle = i % 2 === 0 ? '#ffd43b' : '#ff85e4';
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * rx, Math.sin(ang) * rr, i % 2 === 0 ? 4.2 : 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     } else if (p.kind === 'moving') {
-      // 上下箭頭提示移動方向
+      // 立體雙色箭頭徽章提示移動方向
       const dir = Math.cos(p.t * CONFIG.movingSpeed + p.phase) >= 0 ? 1 : -1;
-      ctx.fillStyle = 'rgba(255,255,255,0.8)';
       for (const y of [top - ch - 18, bottom + ch + 18]) {
-        if (y < 10 || y > GROUND_Y - 10) continue;
+        if (y < 12 || y > GROUND_Y - 12) continue;
+        ctx.fillStyle = 'rgba(4, 38, 28, 0.72)';
         ctx.beginPath();
-        ctx.moveTo(cx - 8, y - dir * 4);
-        ctx.lineTo(cx + 8, y - dir * 4);
-        ctx.lineTo(cx, y + dir * 6);
+        ctx.moveTo(cx - 10, y - dir * 5);
+        ctx.lineTo(cx + 10, y - dir * 5);
+        ctx.lineTo(cx, y + dir * 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffd43b';
+        ctx.beginPath();
+        ctx.moveTo(cx - 7.5, y - dir * 3.8);
+        ctx.lineTo(cx + 7.5, y - dir * 3.8);
+        ctx.lineTo(cx, y + dir * 5.8);
         ctx.closePath();
         ctx.fill();
       }
     } else if (p.kind === 'spike') {
+      // 立體雙切面金屬尖刺（左亮銀面、右暗鋼面、赤紅警示刃尖與底座鉚環）
       for (const t of spikeTriangles(p)) {
-        ctx.fillStyle = '#dee2e6';
-        ctx.strokeStyle = '#495057';
+        const midX = (t[0] + t[2]) * 0.5;
+        const tipDir = Math.sign(t[5] - t[1]);
+        // 左半亮銀切面
+        ctx.fillStyle = '#f8f9fa';
+        ctx.beginPath();
+        ctx.moveTo(t[0], t[1]);
+        ctx.lineTo(midX, t[1]);
+        ctx.lineTo(t[4], t[5]);
+        ctx.closePath();
+        ctx.fill();
+        // 右半深鋼切面
+        ctx.fillStyle = '#adb5bd';
+        ctx.beginPath();
+        ctx.moveTo(midX, t[1]);
+        ctx.lineTo(t[2], t[3]);
+        ctx.lineTo(t[4], t[5]);
+        ctx.closePath();
+        ctx.fill();
+        // 赤紅高危尖端
+        ctx.fillStyle = '#fa5252';
+        ctx.beginPath();
+        ctx.moveTo(t[4] - 3.3, t[5] - tipDir * 5.5);
+        ctx.lineTo(t[4] + 3.3, t[5] - tipDir * 5.5);
+        ctx.lineTo(t[4], t[5]);
+        ctx.closePath();
+        ctx.fill();
+        // 銳利鋼鐵外框與底座固定條
+        ctx.strokeStyle = '#212529';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(t[0], t[1]);
         ctx.lineTo(t[2], t[3]);
         ctx.lineTo(t[4], t[5]);
         ctx.closePath();
-        ctx.fill();
         ctx.stroke();
-        // 紅色尖端
-        const tipDir = Math.sign(t[5] - t[1]);
-        ctx.fillStyle = '#e03131';
-        ctx.beginPath();
-        ctx.moveTo(t[4] - 3, t[5] - tipDir * 5);
-        ctx.lineTo(t[4] + 3, t[5] - tipDir * 5);
-        ctx.lineTo(t[4], t[5]);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillStyle = '#343a40';
+        ctx.fillRect(Math.min(t[0], t[2]), t[1] - (tipDir > 0 ? 2 : 0), Math.abs(t[2] - t[0]), 2);
       }
     }
   }
@@ -5678,10 +6296,15 @@
       ctx.globalAlpha = 0.35;
     }
 
-    // 導軌（不具傷害）
-    ctx.fillStyle = 'rgba(52, 58, 64, 0.45)';
-    ctx.fillRect(bx - 2, hh, 4, top - nr - hh);
-    ctx.fillRect(bx - 2, bottom + nr, 4, GROUND_Y - hh - bottom - nr);
+    // 雙軌金屬導能柱（不具傷害）
+    for (const [y0, segH] of [[hh, top - nr - hh], [bottom + nr, GROUND_Y - hh - bottom - nr]]) {
+      if (segH <= 0) continue;
+      ctx.fillStyle = 'rgba(33, 37, 41, 0.55)';
+      ctx.fillRect(bx - 5, y0, 10, segH);
+      ctx.fillStyle = 'rgba(173, 181, 189, 0.35)';
+      ctx.fillRect(bx - 3.5, y0, 2, segH);
+      ctx.fillRect(bx + 1.5, y0, 2, segH);
+    }
 
     if (st === 'on') {
       ctx.save();
@@ -5691,19 +6314,18 @@
       }
       const wob = bw + Math.sin(game.time * 40) * 1.5;
       for (const [y0, y1] of [[hh, top - nr], [bottom + nr, GROUND_Y - hh]]) {
-        if (LITE) {
-          ctx.fillStyle = 'rgba(255, 45, 45, 0.25)';
-          ctx.fillRect(bx - wob / 2 - 5, y0, wob + 10, y1 - y0);
-        }
-        ctx.fillStyle = 'rgba(255, 45, 45, 0.85)';
+        if (y1 <= y0) continue;
+        ctx.fillStyle = 'rgba(255, 45, 45, 0.24)';
+        ctx.fillRect(bx - wob / 2 - 6, y0, wob + 12, y1 - y0);
+        ctx.fillStyle = 'rgba(255, 45, 45, 0.9)';
         ctx.fillRect(bx - wob / 2, y0, wob, y1 - y0);
         ctx.fillStyle = '#fff5f5';
-        ctx.fillRect(bx - 1.5, y0, 3, y1 - y0);
+        ctx.fillRect(bx - 1.8, y0, 3.6, y1 - y0);
       }
       ctx.restore();
     } else if (st === 'warn' && Math.floor(game.time * 12) % 2 === 0) {
-      ctx.strokeStyle = 'rgba(255, 146, 43, 0.9)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255, 146, 43, 0.95)';
+      ctx.lineWidth = 2.4;
       ctx.setLineDash([6, 6]);
       ctx.beginPath();
       ctx.moveTo(bx, hh);
@@ -5714,25 +6336,54 @@
       ctx.setLineDash([]);
     }
 
-    // 外殼
+    // 精密重裝雷射基座外殼（附散熱鰭片與充能指示條）
+    const barCol = st === 'on' ? '#ff4d4d' : st === 'warn' ? '#ff922b' : '#5c1a1a';
     for (const y of [0, GROUND_Y - hh]) {
-      ctx.fillStyle = '#343a40';
+      ctx.fillStyle = '#212529';
       roundRect(ctx, bx - hw / 2, y, hw, hh, 6);
       ctx.fill();
-      ctx.fillStyle = st === 'off' ? '#5c1a1a' : '#ff6b6b';
-      ctx.fillRect(bx - hw / 2 + 6, y + hh / 2 - 3, hw - 12, 6);
+      ctx.fillStyle = '#495057';
+      roundRect(ctx, bx - hw / 2 + 2, y + 2, hw - 4, hh - 4, 4);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fillRect(bx - hw / 2 + 4, y + 3, hw - 8, 2);
+      // 兩側散熱暗槽
+      ctx.fillStyle = '#212529';
+      for (const sx of [bx - hw / 2 + 5, bx + hw / 2 - 9]) {
+        ctx.fillRect(sx, y + 5, 4, hh - 10);
+      }
+      ctx.fillStyle = barCol;
+      ctx.fillRect(bx - hw / 2 + 12, y + hh / 2 - 3, hw - 24, 6);
+      if (st !== 'off') {
+        ctx.fillStyle = '#fff5f5';
+        ctx.fillRect(bx - hw / 2 + 14, y + hh / 2 - 1.2, hw - 28, 2.4);
+      }
     }
-    // 發射節點
+    // 雙層聚焦透鏡發射節點
     const core = st === 'on' ? '#ff2d2d' : st === 'warn' ? '#ff922b' : '#7a2e2e';
     for (const y of [top - nr, bottom + nr]) {
-      ctx.fillStyle = '#495057';
+      ctx.fillStyle = '#212529';
       ctx.beginPath();
-      ctx.arc(bx, y, nr, 0, Math.PI * 2);
+      ctx.arc(bx, y, nr + 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#868e96';
+      ctx.beginPath();
+      ctx.arc(bx, y, nr - 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#343a40';
+      ctx.beginPath();
+      ctx.arc(bx, y, nr * 0.74, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = p.laserBroken ? '#212529' : core;
       ctx.beginPath();
-      ctx.arc(bx, y, nr * 0.55, 0, Math.PI * 2);
+      ctx.arc(bx, y, nr * 0.52, 0, Math.PI * 2);
       ctx.fill();
+      if (!p.laserBroken && st !== 'off') {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(bx - nr * 0.16, y - nr * 0.16, nr * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     if (p.laserBroken) ctx.restore();
   }
@@ -6815,11 +7466,21 @@
     }
   }
 
+  function sceneBannerAlpha() {
+    if (scene.banner <= 0) return 0;
+    const total = CONFIG.sceneBanner;
+    return clamp(Math.min(scene.banner / 0.35, (total - scene.banner) / 0.25), 0, 1);
+  }
+
   function drawHUD() {
     if (game.state !== 'playing' && game.state !== 'paused') return;
     ctx.save();
 
-    // 分數：街機字型、霓虹雙層陰影，變動時彈跳
+    const bAlpha = sceneBannerAlpha();
+    const scoreShift = Math.round(bAlpha * 16);
+    const timerShift = Math.round(bAlpha * 14);
+
+    // 分數：街機字型、霓虹雙層陰影，變動時彈跳（場景提示出現時微幅下移避開頂部提示條）
     if (game.score !== hudFx.lastScore) {
       if (game.score > hudFx.lastScore) hudFx.scorePop = 1;
       hudFx.lastScore = game.score;
@@ -6827,7 +7488,7 @@
     const pop = 1 + 0.28 * Math.sin(hudFx.scorePop * Math.PI) * (hudFx.scorePop > 0 ? 1 : 0);
     const scoreText = String(game.score);
     ctx.save();
-    ctx.translate(viewW / 2, 54);
+    ctx.translate(viewW / 2, 54 + scoreShift);
     ctx.scale(pop, pop);
     ctx.font = `400 40px ${FONT_ARCADE}`;
     ctx.textAlign = 'center';
@@ -6845,8 +7506,8 @@
     if (effects.double > 0) {
       const bx = Math.min(viewW - 54, viewW / 2 + 22 + scoreText.length * 20);
       const glow = 0.6 + 0.4 * Math.sin(game.time * 8);
-      hudPanel(bx - 4, 36, 46, 26, `rgba(255, 204, 51, ${glow})`, 'rgba(60, 40, 0, 0.75)');
-      hudText('×2', bx + 19, 50, 14, 'center', '#ffcc33', FONT_ARCADE);
+      hudPanel(bx - 4, 36 + scoreShift, 46, 26, `rgba(255, 204, 51, ${glow})`, 'rgba(60, 40, 0, 0.75)');
+      hudText('×2', bx + 19, 50 + scoreShift, 14, 'center', '#ffcc33', FONT_ARCADE);
     }
 
     // 限時模式倒數：像素面板 + 分段進度條，最後 10 秒變紅閃爍
@@ -6857,14 +7518,14 @@
       const color = urgent ? '#ff5a6e' : '#4de8ff';
       const pw = 190;
       const px = viewW / 2 - pw / 2;
-      hudPanel(px, 88, pw, 42, flash ? 'rgba(255, 90, 110, 1)' : 'rgba(76, 85, 179, 0.9)');
+      hudPanel(px, 88 + timerShift, pw, 42, flash ? 'rgba(255, 90, 110, 1)' : 'rgba(76, 85, 179, 0.9)');
       const tScale = urgent ? 1 + 0.1 * Math.max(0, Math.sin((game.timeLeft % 1) * Math.PI)) : 1;
       ctx.save();
-      ctx.translate(viewW / 2, 103);
+      ctx.translate(viewW / 2, 103 + timerShift);
       ctx.scale(tScale, tScale);
       hudText(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 0, 0, 15, 'center', urgent ? '#ff8a98' : '#ffffff', FONT_ARCADE);
       ctx.restore();
-      segBar(px + 10, 117, pw - 20, 6, game.timeLeft / TIMED_DURATION, color, 20);
+      segBar(px + 10, 117 + timerShift, pw - 20, 6, game.timeLeft / TIMED_DURATION, color, 20);
     }
 
     // 本局金幣：收集時彈跳
@@ -6879,7 +7540,7 @@
     hudText(coinText, 48, 32, 15, 'left', '#ffcc33', FONT_ARCADE);
 
     // 目前道具：圖示 + 名稱 + 分段剩餘時間（窄螢幕限時模式下移到倒數面板下方避免重疊）
-    let y = viewW < 480 ? (game.mode === 'timed' ? 136 : 84) : 62;
+    let y = viewW < 480 ? (game.mode === 'timed' ? 136 + timerShift : 84 + Math.round(bAlpha * 12)) : 62;
     for (const type of POWERUP_TYPES) {
       const def = POWERUPS[type];
       if (def.instant) continue;
@@ -6906,21 +7567,46 @@
   function drawSceneBanner() {
     if (scene.banner <= 0) return;
     const total = CONFIG.sceneBanner;
-    const a = clamp(Math.min(scene.banner / 0.4, (total - scene.banner) / 0.3), 0, 1);
+    const a = sceneBannerAlpha();
     const s = SCENES[scene.cur];
-    const y = H * 0.3 - (1 - a) * 12;
-    const wScale = 0.6 + 0.4 * Math.min(1, (total - scene.banner) / 0.25); // 由窄展開
-    const maxBw = Math.min(360, viewW - 28);
-    const bw = maxBw * wScale;
-    const titleSize = maxBw < 320 ? Math.max(22, Math.round(30 * (maxBw / 360))) : 30;
+    const cssScale = canvas.clientHeight > 0 ? H / canvas.clientHeight : 1;
+    const leftSafe = 12 + 54 + String(game.runCoins).length * 14 + 8;
+    const rightSafe = viewW - Math.max(52, Math.ceil(58 * cssScale)) - 6;
+    const availW = Math.max(104, rightSafe - leftSafe);
+    const wide = availW >= 230;
+    const bh = wide ? 30 : 26;
+    const fontSize = wide ? 15 : availW < 132 ? 12 : 13;
+    const label = `${s.icon} ${s.name}`;
+
     ctx.save();
+    ctx.font = `400 ${fontSize}px ${FONT_PIXEL}`;
+    const labelW = ctx.measureText(label).width;
+    let tagW = 0;
+    if (wide) {
+      ctx.font = `400 9px ${FONT_ARCADE}`;
+      tagW = ctx.measureText('STAGE').width + 12;
+    }
+    const targetBw = clamp(Math.ceil(labelW + tagW + (wide ? 28 : 18)), wide ? 176 : 104, Math.min(310, availW));
+    const wScale = 0.88 + 0.12 * Math.min(1, (total - scene.banner) / 0.2);
+    const bw = Math.round(targetBw * wScale);
+    const cx = clamp(viewW / 2, leftSafe + bw / 2, Math.max(leftSafe + bw / 2, rightSafe - bw / 2));
+    const bx = Math.round(cx - bw / 2);
+    const topY = Math.round((wide ? 8 : 11) - (1 - a) * 24);
+    const midY = topY + bh / 2;
+
     ctx.globalAlpha = a;
-    hudPanel(viewW / 2 - bw / 2, y - 46, bw, 92, 'rgba(77, 232, 255, 0.9)', 'rgba(8, 10, 28, 0.78)');
-    ctx.fillStyle = 'rgba(255, 94, 200, 0.85)';
-    ctx.fillRect(viewW / 2 - bw / 2 + 6, y - 40, bw - 12, 3);
-    hudText('STAGE', viewW / 2, y - 22, 11, 'center', '#4de8ff', FONT_ARCADE);
-    hudText(`${s.icon} ${s.name}`, viewW / 2, y + 6, titleSize, 'center', '#fff9db');
-    hudText('進入新場景！', viewW / 2, y + 32, 14, 'center', '#a3abdf');
+    hudPanel(bx, topY, bw, bh, 'rgba(77, 232, 255, 0.78)', 'rgba(8, 10, 28, 0.56)');
+    ctx.fillStyle = 'rgba(255, 94, 200, 0.82)';
+    ctx.fillRect(bx + 5, topY + 2, Math.max(8, bw - 10), 2);
+    if (wide) {
+      const tx = cx - (tagW + labelW) / 2;
+      hudText('STAGE', tx, midY + 1, 9, 'left', '#4de8ff', FONT_ARCADE);
+      ctx.fillStyle = 'rgba(77, 232, 255, 0.5)';
+      ctx.fillRect(Math.round(tx + tagW - 7), topY + 7, 2, bh - 14);
+      hudText(label, tx + tagW, midY + 1, fontSize, 'left', '#fff9db');
+    } else {
+      hudText(label, cx, midY + 1, fontSize, 'center', '#fff9db');
+    }
     ctx.restore();
   }
 
