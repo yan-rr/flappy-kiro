@@ -133,16 +133,25 @@
   const POWERUP_TYPES = Object.keys(POWERUPS);
 
   const CHARACTERS = [
-    { id: 'classic', name: '經典小白', price: 0, tint: null, accessory: null },
-    { id: 'mint', name: '薄荷精靈', price: 20, tint: '#8ce99a', accessory: 'sprout' },
-    { id: 'sakura', name: '櫻花少女', price: 40, tint: '#ffa8d5', accessory: 'bow' },
-    { id: 'violet', name: '紫晶天使', price: 60, tint: '#b197fc', accessory: 'halo' },
-    { id: 'pumpkin', name: '南瓜巫師', price: 90, tint: '#ffa94d', accessory: 'witchHat' },
-    { id: 'gold', name: '黃金王者', price: 150, tint: '#ffd43b', accessory: 'crown' },
+    { id: 'classic', name: '經典小白', price: 0, tint: null, grad: ['#ffffff', '#eef4ff'], blush: '#ff8fab', accessory: 'classicBlush' },
+    { id: 'mint', name: '薄荷精靈', price: 20, tint: '#8ce99a', grad: ['#e6fcf5', '#69db7c'], blush: '#ff8fab', back: 'fairyWings', accessory: 'sprout' },
+    { id: 'sakura', name: '櫻花少女', price: 40, tint: '#ffa8d5', grad: ['#fff0f6', '#ff85b3'], blush: '#ff4d8d', accessory: 'bow' },
+    { id: 'pirate', name: '海盜船長', price: 50, tint: '#74c0fc', grad: ['#e7f5ff', '#4dabf7'], accessory: 'pirate' },
+    { id: 'violet', name: '紫晶天使', price: 60, tint: '#b197fc', grad: ['#f3d9fa', '#9775fa'], blush: '#ffa8d5', back: 'angelWings', accessory: 'halo' },
+    { id: 'chef', name: '甜點主廚', price: 75, tint: '#ffd8a8', grad: ['#fff9db', '#ffc078'], blush: '#ff8787', accessory: 'chef' },
+    { id: 'pumpkin', name: '南瓜巫師', price: 90, tint: '#ffa94d', grad: ['#ffe8cc', '#ff7b00'], blush: '#ffec99', back: 'wizardCape', accessory: 'witchHat' },
+    { id: 'ninja', name: '疾風忍者', price: 110, tint: '#748ffc', grad: ['#dbe4ff', '#4c6ef5'], back: 'ninjaTails', accessory: 'ninja' },
+    { id: 'pharaoh', name: '古埃及法老', price: 130, tint: '#ffd43b', grad: ['#fff3bf', '#f08c00'], accessory: 'pharaoh' },
+    { id: 'gold', name: '黃金王者', price: 150, tint: '#ffd43b', grad: ['#fff9db', '#fcc419', '#e67700'], back: 'royalCape', accessory: 'crown' },
+    { id: 'astronaut', name: '太空探險家', price: 165, tint: '#d0ebff', grad: ['#ffffff', '#a5d8ff'], back: 'jetpack', accessory: 'astronaut' },
+    { id: 'strawberry', name: '草莓甜心', price: 180, tint: '#ff8787', grad: ['#ffd8e0', '#ff4d6d'], blush: '#fff0f6', accessory: 'strawberry' },
+    { id: 'frost', name: '冰雪女王', price: 200, tint: '#99e9f2', grad: ['#ffffff', '#90e0ef', '#48cae4'], back: 'iceWings', accessory: 'iceCrown' },
+    { id: 'flame', name: '烈焰魔王', price: 230, tint: '#ff922b', grad: ['#fff3bf', '#ff7b00', '#e03131'], back: 'fireWings', accessory: 'flameCrown' },
+    { id: 'rainbow', name: '彩虹獨角獸', price: 260, tint: '#ffc9de', grad: ['#ffc9de', '#fff3bf', '#b2f7ef', '#d0bfff'], blush: '#ff70a6', back: 'angelWings', accessory: 'unicorn' },
     // 等級造型：不能用金幣購買，達到等級後由 progress.js 解鎖
-    { id: 'neon', name: '霓虹幽靈', price: null, level: 5, tint: '#74f2ff', accessory: 'visor' },
-    { id: 'shadow', name: '暗影幽靈', price: null, level: 10, tint: '#8a8fc4', accessory: 'horns' },
-    { id: 'nova', name: '星河幽靈', price: null, level: 20, tint: '#d4a5ff', accessory: 'orbit' },
+    { id: 'neon', name: '霓虹幽靈', price: null, level: 5, tint: '#74f2ff', grad: ['#e3fafc', '#22d3ee', '#4dabf7'], accessory: 'visor' },
+    { id: 'shadow', name: '暗影幽靈', price: null, level: 10, tint: '#8a8fc4', grad: ['#bac8ff', '#5c6bc0', '#2b2d55'], back: 'batWings', accessory: 'horns' },
+    { id: 'nova', name: '星河幽靈', price: null, level: 20, tint: '#d4a5ff', grad: ['#ffd6ff', '#b197fc', '#4cc9f0'], back: 'starCape', accessory: 'orbit' },
   ];
   const CHAR_MAP = new Map(CHARACTERS.map((c) => [c.id, c]));
 
@@ -489,21 +498,31 @@
   };
   ghostImg.src = 'assets/ghosty.png';
 
-  // 以原圖為基礎產生上色版本：multiply 上色後再用原圖 alpha 裁切，眼睛維持黑色
+  // 以原圖為基礎產生預縮放＋立體漸層上色版本：multiply 漸層上色後再用原圖 alpha 裁切，眼睛維持深邃黑色
   function getSprite(ch) {
     if (!ghostImgReady) return null;
     if (spriteCache.has(ch.id)) return spriteCache.get(ch.id);
+    const targetH = 180;
+    const targetW = Math.max(32, Math.round(targetH * (ghostImg.naturalWidth / ghostImg.naturalHeight)));
     const c = document.createElement('canvas');
-    c.width = ghostImg.naturalWidth;
-    c.height = ghostImg.naturalHeight;
+    c.width = targetW;
+    c.height = targetH;
     const x = c.getContext('2d');
-    x.drawImage(ghostImg, 0, 0);
-    if (ch.tint) {
+    x.imageSmoothingEnabled = true;
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(ghostImg, 0, 0, targetW, targetH);
+    if (ch.grad || ch.tint) {
       x.globalCompositeOperation = 'multiply';
-      x.fillStyle = ch.tint;
-      x.fillRect(0, 0, c.width, c.height);
+      if (ch.grad && ch.grad.length > 1) {
+        const g = x.createLinearGradient(0, targetH * 0.05, targetW * 0.35, targetH * 0.95);
+        ch.grad.forEach((col, i) => g.addColorStop(i / (ch.grad.length - 1), col));
+        x.fillStyle = g;
+      } else {
+        x.fillStyle = ch.tint;
+      }
+      x.fillRect(0, 0, targetW, targetH);
       x.globalCompositeOperation = 'destination-in';
-      x.drawImage(ghostImg, 0, 0);
+      x.drawImage(ghostImg, 0, 0, targetW, targetH);
     }
     spriteCache.set(ch.id, c);
     return c;
@@ -1065,11 +1084,9 @@
     const pointAt = (t) => ({ x: lerp(left, right, t), y: lerp(c1, c2, t) });
 
     if (game.score >= CONFIG.powerupMinScore && powerups.length === 0 && Math.random() < CONFIG.powerupChance) {
-      const hasThreats = enemies.length > 0 || pipes.some((q) => q.kind === 'laser' && !q.laserBroken && q.x > ghost.x);
       const choices = POWERUP_TYPES.filter((t) => {
         if (t === 'shield' && effects.shield) return false;
         if (t === 'dash' && effects.dash > 1) return false;
-        if (t === 'bomb' && !hasThreats && game.score < CONFIG.enemyMinScore) return false;
         return true;
       });
       const type = choices[Math.floor(Math.random() * choices.length)];
@@ -1772,28 +1789,58 @@
   }
 
   function triggerBomb(x, y) {
-    game.shake = Math.max(game.shake, 0.28);
+    game.shake = Math.max(game.shake, 0.36);
     game.shockwave = { x, y, t: 0 };
     let cleared = 0;
+    let gainedScore = 0;
+    // 爆破前方與畫面上所有敵人
     for (const e of enemies) {
-      if (!e.dead && e.x < gameW + 260) {
+      if (!e.dead && e.x > -20 && e.x < gameW + 240) {
         e.dead = true;
         cleared += 1;
-        burst(e.cx, e.y, '#ff922b', 16, 240);
+        burst(e.cx, e.y, '#ff922b', 16, 250);
       }
     }
+    // 爆破幽靈前方（含身邊）畫面上所有障礙物（一般水管、移動管、尖刺、水晶管、雷射等全部炸飛！）
     for (const p of pipes) {
-      if (p.kind === 'laser' && !p.laserBroken && !p.smashed && p.x + CONFIG.pipeWidth > 0 && p.x < gameW + 260) {
+      if (!p.smashed && p.x + CONFIG.pipeWidth > ghost.x - 36 && p.x < gameW + 200) {
+        p.smashed = true;
         p.laserBroken = true;
         p.laserState = 'off';
         cleared += 1;
+        if (!p.passed) {
+          p.passed = true;
+          const basePts = p.kind === 'gold' ? 2 : 1;
+          gainedScore += effects.double > 0 ? basePts * 2 : basePts;
+          if (p.kind === 'gold') grantBonusCoins(3, p.x + CONFIG.pipeWidth / 2, p.center);
+        }
         const bx = p.x + CONFIG.pipeWidth / 2;
-        burst(bx, p.center - p.gap / 2, '#ffa94d', 12, 200);
-        burst(bx, p.center + p.gap / 2, '#ffa94d', 12, 200);
+        const pal = getPipePalette(p);
+        const topEdge = clamp(p.center - p.gap / 2, 40, GROUND_Y - 40);
+        const botEdge = clamp(p.center + p.gap / 2, 40, GROUND_Y - 40);
+        for (const ey of [topEdge * 0.5, (botEdge + GROUND_Y) * 0.5]) {
+          for (let i = 0; i < 8; i++) {
+            addParticle({
+              x: bx + rand(-24, 24),
+              y: ey + rand(-40, 40),
+              vx: rand(-140, 280),
+              vy: rand(-240, 120),
+              gravity: 540,
+              life: rand(0.45, 0.85),
+              size: rand(4, 8),
+              color: i % 3 === 0 ? '#ffd43b' : i % 2 === 0 ? pal.light : '#ff6b35',
+            });
+          }
+        }
       }
     }
+    if (gainedScore > 0) {
+      game.score += gainedScore;
+      updateScoreUI();
+      checkAchievements();
+    }
     sfx.bomb();
-    return cleared;
+    return { cleared, gainedScore };
   }
 
   function grantBonusCoins(amount, x, y) {
@@ -1819,8 +1866,13 @@
       floatText(x, y - 20, `${prefix}${def.name}！`, def.color, 24);
       sfx.powerup();
     } else if (type === 'bomb') {
-      const cleared = triggerBomb(x, y);
-      const label = cleared > 0 ? `${prefix}清場 ×${cleared}！` : `${prefix}轟炸清場！`;
+      const { cleared, gainedScore } = triggerBomb(x, y);
+      const label =
+        gainedScore > 0
+          ? `${prefix}全爆破 +${gainedScore}！`
+          : cleared > 0
+            ? `${prefix}爆破清場 ×${cleared}！`
+            : `${prefix}轟炸清場！`;
       floatText(x, y - 20, label, '#ff922b', 24);
     } else if (type === 'dash') {
       effects.dash = def.duration;
@@ -1857,11 +1909,9 @@
         grantBonusCoins(bonus, x, y);
         floatText(x, y - 22, `寶箱 +${bonus} 金幣！`, '#ffd43b', 24);
       } else {
-        const hasThreats = enemies.some((e) => !e.dead && e.x < gameW + 220) || pipes.some((q) => q.kind === 'laser' && !q.laserBroken);
         const pool = ['dash', 'giant', 'shield', 'magnet', 'double', 'tiny', 'slow', 'bomb'].filter((t) => {
           if (t === 'shield' && effects.shield) return false;
           if (t === 'dash' && effects.dash > 1) return false;
-          if (t === 'bomb' && !hasThreats) return false;
           return true;
         });
         const rolled = pool[Math.floor(Math.random() * pool.length)] || 'double';
@@ -2342,6 +2392,7 @@
   const layers = {};
   const cityBuildings = []; // 近景大樓位置，用於繪製閃爍霓虹招牌
   const skyWaterfalls = []; // 天空之城瀑布座標，用於繪製動態流洩水花
+  const dayWindmills = []; // 白天草原風車座標，用於繪製動態旋轉葉片
   let citySun = null;
 
   function makeLayer(height, seed, painter) {
@@ -2650,8 +2701,32 @@
 
   function buildSceneLayers() {
     cityBuildings.length = 0;
-    layers.dayMountains = makeLayer(220, 13, paintMountains('#9fc9e6', '#bfe0ee', 5, 110, 200));
-    layers.dayTufts = makeLayer(30, 14, paintTufts('#4e9a3c', ['#ff8fab', '#ffd43b', '#ffffff', '#b197fc']));
+    layers.dayMountains = makeLayer(240, 13, (c, rnd, h) => {
+      paintMountains('#89bbd9', '#b8deee', 5, 135, 220)(c, rnd, h);
+      // 遠山皚皚白雪峰頂點綴
+      const peaks = 5;
+      const r2 = mulberry32(13);
+      let x = -20;
+      c.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      while (x < TILE + 20) {
+        const w = TILE / peaks;
+        const ph = 135 + r2() * 85;
+        r2();
+        r2();
+        const px = x + w * 0.5;
+        const py = h - ph;
+        c.beginPath();
+        c.moveTo(px, py);
+        c.lineTo(px - w * 0.16, py + ph * 0.24);
+        c.lineTo(px - w * 0.04, py + ph * 0.19);
+        c.lineTo(px + w * 0.06, py + ph * 0.25);
+        c.lineTo(px + w * 0.17, py + ph * 0.23);
+        c.closePath();
+        c.fill();
+        x += w;
+      }
+    });
+    layers.dayTufts = makeLayer(36, 14, paintTufts('#4e9a3c', ['#ff8fab', '#ffd43b', '#ffffff', '#b197fc']));
     layers.nightMountains = makeLayer(260, 23, paintMountains('#24355f', '#2f4a7a', 4, 140, 230));
     layers.nightTufts = makeLayer(30, 24, paintTufts('#14301f', null));
     layers.cityHaze = makeLayer(360, 33, paintFarSkyline('#3a1f70', 'rgba(255, 95, 162, 0.35)'));
@@ -2679,8 +2754,107 @@
       graveyard: vigNight,
       volcano: vigCity,
     };
-    layers.dayFar = makeLayer(150, 11, paintHills('#a6dcc0', 6, 140, 220, 70, 120));
-    layers.dayNear = makeLayer(100, 12, paintHills('#86c96a', 8, 90, 150, 40, 80));
+    dayWindmills.length = 0;
+    layers.dayFar = makeLayer(185, 11, (c, rnd, h, primary) => {
+      paintHills('#99d9b8', 6, 150, 230, 82, 132)(c, rnd, h);
+      // 遠方田園紅頂小農舍與圓樹叢
+      for (const [hx, hyOff] of [[155, 86], [565, 92]]) {
+        const by = h - hyOff;
+        c.fillStyle = '#fff9ec';
+        c.fillRect(hx - 18, by - 18, 36, 22);
+        c.fillStyle = '#e0533c';
+        c.beginPath();
+        c.moveTo(hx - 23, by - 17);
+        c.lineTo(hx, by - 33);
+        c.lineTo(hx + 23, by - 17);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#ffd166';
+        c.fillRect(hx - 10, by - 12, 7, 7);
+        c.fillRect(hx + 3, by - 12, 7, 7);
+        c.fillStyle = '#8d5b3c';
+        c.fillRect(hx - 3, by - 6, 6, 10);
+      }
+      // 荷蘭風車塔身（葉片於 drawDayScene 即時轉動）
+      for (const [wx, wyOff] of [[345, 84], [790, 90]]) {
+        const by = h - wyOff;
+        if (primary) dayWindmills.push({ x: wx, hubY: by - 42 });
+        c.fillStyle = '#f8f5ee';
+        c.beginPath();
+        c.moveTo(wx - 15, by + 6);
+        c.lineTo(wx - 10, by - 38);
+        c.lineTo(wx + 10, by - 38);
+        c.lineTo(wx + 15, by + 6);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#d9483b';
+        c.beginPath();
+        c.arc(wx, by - 38, 11, Math.PI, 0);
+        c.fill();
+        c.fillStyle = '#6c4a32';
+        c.fillRect(wx - 4, by - 8, 8, 12);
+      }
+      for (const tx of [75, 245, 460, 680, 895]) {
+        const by = h - 74 - (tx % 16);
+        c.fillStyle = '#6c584c';
+        c.fillRect(tx - 2, by - 4, 4, 14);
+        c.fillStyle = '#52b788';
+        c.beginPath();
+        c.arc(tx, by - 12, 14, 0, Math.PI * 2);
+        c.arc(tx - 9, by - 7, 10, 0, Math.PI * 2);
+        c.arc(tx + 9, by - 7, 10, 0, Math.PI * 2);
+        c.fill();
+      }
+    });
+    layers.dayNear = makeLayer(130, 12, (c, rnd, h) => {
+      paintHills('#7bc96f', 8, 95, 160, 48, 88)(c, rnd, h);
+      // 牧場白色木柵欄
+      c.fillStyle = '#fffdf7';
+      for (const [fx0, fw] of [[40, 190], [470, 220]]) {
+        const fy = h - 38;
+        c.fillRect(fx0, fy - 11, fw, 3);
+        c.fillRect(fx0, fy - 5, fw, 3);
+        for (let px = fx0; px <= fx0 + fw; px += 18) {
+          c.fillRect(px, fy - 16, 4, 18);
+        }
+      }
+      // 近景果樹（點綴紅蘋果）與向日葵花叢
+      for (const tx of [295, 765]) {
+        const by = h - 36;
+        c.fillStyle = '#6f4e37';
+        c.fillRect(tx - 4, by - 22, 8, 26);
+        c.fillStyle = '#2d8a4e';
+        c.beginPath();
+        c.arc(tx, by - 38, 22, 0, Math.PI * 2);
+        c.arc(tx - 15, by - 30, 16, 0, Math.PI * 2);
+        c.arc(tx + 15, by - 30, 16, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#52b788';
+        c.beginPath();
+        c.arc(tx - 4, by - 43, 14, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#ff4d6d';
+        for (const [ax, ay] of [[-12, -32], [4, -44], [12, -28], [-2, -26]]) {
+          c.beginPath();
+          c.arc(tx + ax, by + ay, 3, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      // 向日葵
+      for (const sx of [165, 395, 625, 875]) {
+        const sy = h - 22;
+        c.fillStyle = '#2b8a3e';
+        c.fillRect(sx - 1.5, sy - 20, 3, 22);
+        c.fillStyle = '#ffd43b';
+        c.beginPath();
+        c.arc(sx, sy - 22, 7.5, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#6c3c18';
+        c.beginPath();
+        c.arc(sx, sy - 22, 3.8, 0, Math.PI * 2);
+        c.fill();
+      }
+    });
     layers.nightFar = makeLayer(240, 21, paintForest('#1d3a5f', 26, 120, 210));
     layers.nightNear = makeLayer(180, 22, paintForest('#0f2240', 16, 90, 170));
     layers.cityFar = makeLayer(320, 31, paintSkyline('#2b1655', ['#4b2c86', '#5a3a9a'], 40, 90, 120, 300, false));
@@ -2688,13 +2862,151 @@
     layers.spaceNear = makeLayer(GROUND_Y, 43, paintStars(55, 1.2, 2.2, ['#ffffff', '#ffe8a3', '#a5d8ff']));
     citySun = buildCitySun();
 
-    // 5. 夕陽海灘：遠方海島岬角 + 海岸椰子樹剪影
-    layers.sunsetIslands = makeLayer(120, 51, paintHills('#431c53', 5, 120, 210, 45, 95));
-    layers.sunsetPalms = makeLayer(190, 52, (c, rnd, h) => {
+    // 5. 夕陽海灘（海灣度假豐富版）：金邊晚霞雲 + 遠方海岬燈塔與帆船 + 海濱茅草涼亭與陽傘 + 椰子樹與海浪白沫
+    layers.sunsetClouds = makeLayer(125, 50, (c) => {
+      for (const [ux, uy, rx, ry] of [[115, 52, 64, 26], [385, 40, 76, 30], [665, 56, 70, 27], [895, 44, 58, 24]]) {
+        const puffs = [
+          [-0.54, 0.16, 0.42],
+          [-0.28, -0.04, 0.56],
+          [0.0, -0.18, 0.64],
+          [0.28, -0.04, 0.54],
+          [0.52, 0.16, 0.4],
+          [-0.16, 0.18, 0.48],
+          [0.18, 0.18, 0.48],
+        ];
+        c.fillStyle = 'rgba(255, 204, 102, 0.82)';
+        for (const [px, py, pr] of puffs) {
+          c.beginPath();
+          c.arc(ux + px * rx, uy + py * ry + 4.5, pr * ry, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = '#c94b72';
+        for (const [px, py, pr] of puffs) {
+          c.beginPath();
+          c.arc(ux + px * rx, uy + py * ry + 1, pr * ry * 0.95, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = '#8b2b61';
+        for (const [px, py, pr] of puffs.slice(0, 5)) {
+          c.beginPath();
+          c.arc(ux + px * rx, uy + py * ry - 2, pr * ry * 0.82, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    });
+    layers.sunsetIslands = makeLayer(155, 51, (c, rnd, h) => {
+      paintHills('#4e1f5e', 5, 130, 220, 52, 104)(c, rnd, h);
+      paintHills('#371347', 4, 110, 180, 36, 76)(c, mulberry32(515), h);
+      // 岬角條紋燈塔與暖黃燈室
+      for (const lx of [205, 760]) {
+        const by = h - 42;
+        c.fillStyle = '#2c0e3a';
+        c.beginPath();
+        c.moveTo(lx - 9, by + 6);
+        c.lineTo(lx - 5, by - 46);
+        c.lineTo(lx + 5, by - 46);
+        c.lineTo(lx + 9, by + 6);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#f8ad9d';
+        c.fillRect(lx - 7, by - 28, 14, 7);
+        c.fillRect(lx - 6, by - 14, 12, 7);
+        c.fillStyle = '#ffe066';
+        c.fillRect(lx - 5, by - 54, 10, 8);
+        c.fillStyle = '#2c0e3a';
+        c.beginPath();
+        c.moveTo(lx - 8, by - 54);
+        c.lineTo(lx, by - 63);
+        c.lineTo(lx + 8, by - 54);
+        c.closePath();
+        c.fill();
+      }
+      // 遠海夕陽帆船剪影
+      for (const [sx, sc] of [[425, 1], [615, 0.8], [905, 0.9]]) {
+        c.save();
+        c.translate(sx, h - 3);
+        c.scale(sc, sc);
+        c.fillStyle = '#240b33';
+        c.beginPath();
+        c.moveTo(-18, -5);
+        c.lineTo(18, -5);
+        c.lineTo(12, 0);
+        c.lineTo(-13, 0);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#3d1652';
+        c.beginPath();
+        c.moveTo(-1, -6);
+        c.lineTo(-1, -34);
+        c.lineTo(-15, -7);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#ffd166';
+        c.beginPath();
+        c.moveTo(1, -6);
+        c.lineTo(1, -30);
+        c.lineTo(13, -7);
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
+    });
+    layers.sunsetShore = makeLayer(145, 53, (c) => {
+      // 海濱木棧道、茅草度假涼亭與彩色海灘陽傘
+      for (const px of [235, 715]) {
+        const by = 138;
+        // 水上木樁棧橋
+        c.fillStyle = '#280d38';
+        c.fillRect(px - 44, by - 18, 88, 5);
+        for (let sx = px - 38; sx <= px + 38; sx += 19) c.fillRect(sx, by - 14, 4, 18);
+        // 茅草屋頂涼亭與串燈
+        c.fillRect(px - 22, by - 46, 4, 28);
+        c.fillRect(px + 18, by - 46, 4, 28);
+        c.fillStyle = '#3f174f';
+        c.beginPath();
+        c.moveTo(px - 34, by - 44);
+        c.lineTo(px, by - 68);
+        c.lineTo(px + 34, by - 44);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#ffe066';
+        for (let lx = px - 18; lx <= px + 18; lx += 9) {
+          c.beginPath();
+          c.arc(lx, by - 41, 2.3, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      // 沙洲彩色海灘陽傘與躺椅
+      for (const [ux, col] of [[470, '#ff5ec8'], [515, '#4de8ff'], [895, '#ffd166']]) {
+        const uy = 136;
+        c.strokeStyle = '#210b2c';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(ux, uy);
+        c.lineTo(ux + 3, uy - 24);
+        c.stroke();
+        c.fillStyle = col;
+        c.beginPath();
+        c.arc(ux + 3, uy - 22, 16, Math.PI, 0);
+        c.fill();
+        c.fillStyle = '#fff3bf';
+        c.beginPath();
+        c.arc(ux + 3, uy - 22, 7, Math.PI, 0);
+        c.fill();
+      }
+    });
+    layers.sunsetPalms = makeLayer(195, 52, (c, rnd, h) => {
+      // 沙灘岸線與海浪白沫花邊
       c.fillStyle = '#210b2c';
       c.fillRect(-10, h - 14, TILE + 20, 14);
-      for (let x = 35; x < TILE; x += 130 + rnd() * 95) {
-        const th = 95 + rnd() * 65;
+      c.fillStyle = 'rgba(255, 243, 209, 0.65)';
+      for (let wx = 0; wx < TILE; wx += 28) {
+        c.beginPath();
+        c.ellipse(wx + 14, h - 14, 15, 3, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+      for (let x = 40; x < TILE; x += 140 + rnd() * 90) {
+        const th = 98 + rnd() * 62;
         const lean = (rnd() - 0.35) * 32;
         const tx = x + lean;
         const ty = h - 10 - th;
@@ -2705,16 +3017,34 @@
         c.moveTo(x, h - 8);
         c.quadraticCurveTo(x + lean * 0.35, h - 10 - th * 0.55, tx, ty);
         c.stroke();
+        // 椰子果實與扶疏椰葉
+        c.fillStyle = '#3b1747';
+        c.beginPath();
+        c.arc(tx - 3, ty + 5, 4, 0, Math.PI * 2);
+        c.arc(tx + 4, ty + 5, 4, 0, Math.PI * 2);
+        c.fill();
         c.fillStyle = '#210b2c';
         for (let i = 0; i < 7; i++) {
           const a = -Math.PI * 1.15 + (i / 6) * Math.PI * 1.3;
-          const len = 32 + rnd() * 14;
+          const len = 34 + rnd() * 14;
           c.beginPath();
           c.moveTo(tx, ty);
           c.quadraticCurveTo(tx + Math.cos(a) * len * 0.55, ty + Math.sin(a) * len * 0.55 - 10, tx + Math.cos(a) * len, ty + Math.sin(a) * len + 12);
           c.quadraticCurveTo(tx + Math.cos(a) * len * 0.5, ty + Math.sin(a) * len * 0.5 - 2, tx, ty + 3);
           c.fill();
         }
+      }
+      // 海岸扶桑花灌木點綴
+      for (let bx = 95; bx < TILE; bx += 165) {
+        c.fillStyle = '#260c36';
+        c.beginPath();
+        c.arc(bx, h - 14, 14, Math.PI, 0);
+        c.arc(bx + 12, h - 14, 11, Math.PI, 0);
+        c.fill();
+        c.fillStyle = '#ff5ec8';
+        c.fillRect(bx - 4, h - 22, 4, 4);
+        c.fillStyle = '#ffd166';
+        c.fillRect(bx + 10, h - 20, 4, 4);
       }
     });
 
@@ -4024,23 +4354,53 @@
     });
     ctx.fillStyle = haze;
     ctx.fillRect(0, GROUND_Y - 200, viewW, 140);
-    drawLayer(layers.dayFar, GROUND_Y - 150, 0.08);
-    drawClouds();
-    drawLayer(layers.dayNear, GROUND_Y - 100, 0.2);
-    drawLayer(layers.dayTufts, GROUND_Y - 30, 0.55);
-    // 小鳥
-    ctx.strokeStyle = '#3d5a6c';
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    for (const b of ambient.birds) {
-      if (b.x > viewW + 20) continue;
-      const flapY = Math.sin(game.time * 10 + b.phase) * b.size * 0.6;
-      ctx.beginPath();
-      ctx.moveTo(b.x - b.size, b.y - flapY);
-      ctx.quadraticCurveTo(b.x - b.size / 2, b.y - b.size * 0.2, b.x, b.y);
-      ctx.quadraticCurveTo(b.x + b.size / 2, b.y - b.size * 0.2, b.x + b.size, b.y - flapY);
-      ctx.stroke();
+    const farY = GROUND_Y - 185;
+    drawLayer(layers.dayFar, farY, 0.08);
+    // 風車動態旋轉四葉翼片
+    const wmOff = (((scene.scroll * 0.08) % TILE) + TILE) % TILE;
+    for (const wm of dayWindmills) {
+      for (let shift = -wmOff; shift < viewW; shift += TILE) {
+        const wx = wm.x + shift;
+        if (wx < -50 || wx > viewW + 50) continue;
+        const wy = farY + wm.hubY;
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.rotate(game.time * 0.9);
+        ctx.strokeStyle = '#7f5539';
+        ctx.fillStyle = 'rgba(255, 250, 240, 0.88)';
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 4; k++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -30);
+          ctx.stroke();
+          ctx.fillRect(1, -28, 7, 19);
+        }
+        ctx.fillStyle = '#5c3a21';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
+    drawClouds(true);
+    drawLayer(layers.dayNear, GROUND_Y - 130, 0.2);
+    // 草原飛舞彩色小蝴蝶
+    const bfCols = ['#ff8fab', '#ffd43b', '#74c0fc', '#ffa8d5'];
+    for (let i = 0; i < 6; i++) {
+      const f = ambient.fireflies[i];
+      if (!f || f.x > viewW + 16) continue;
+      const by = GROUND_Y - 35 - ((i * 29) % 95) + Math.sin(game.time * 3.5 + f.phase) * 10;
+      const wing = 2 + Math.abs(Math.sin(game.time * 14 + f.phase)) * 4;
+      ctx.fillStyle = bfCols[i % bfCols.length];
+      ctx.beginPath();
+      ctx.ellipse(f.x - wing * 0.6, by, wing, 3.2, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(f.x + wing * 0.6, by, wing, 3.2, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawLayer(layers.dayTufts, GROUND_Y - 36, 0.55);
+    drawFlyingBirds('#3d5a6c');
     drawVignette('day');
   }
 
@@ -4330,9 +4690,9 @@
     ctx.fillStyle = sun;
     ctx.fillRect(sunX - 165, horizonY - 177, 330, 220);
     ctx.fillStyle = '#ffe066';
-    pixelDisc(sunX, horizonY - 6, 56);
+    pixelDisc(sunX, horizonY - 56, 54);
     ctx.fillStyle = '#fff3bf';
-    pixelDisc(sunX, horizonY - 14, 38);
+    pixelDisc(sunX, horizonY - 62, 36);
 
     // 海平面與夕陽金色波光倒影
     const sea = cachedGradient('sunsetSea', () => {
@@ -4352,9 +4712,32 @@
       ctx.fillRect(Math.round(wx), wy, Math.round(ww), 3);
     }
 
-    drawLayer(layers.sunsetIslands, horizonY - 120, 0.06);
+    drawLayer(layers.sunsetClouds, 18, 0.035);
+    drawLayer(layers.sunsetIslands, horizonY - 155, 0.06);
+    // 遠海躍出波面的海豚剪影
+    const dSpan = Math.max(W, viewW) + 120;
+    const dx = dSpan - 60 - (((scene.scroll * 0.14 + 260) % dSpan + dSpan) % dSpan);
+    const arcPhase = (game.time * 1.3) % (Math.PI * 2);
+    if (Math.sin(arcPhase) > 0 && dx > -30 && dx < viewW + 30) {
+      const dy = horizonY + 18 - Math.sin(arcPhase) * 22;
+      ctx.save();
+      ctx.translate(dx, dy);
+      ctx.rotate(-Math.cos(arcPhase) * 0.55);
+      ctx.fillStyle = '#240b33';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12, 4.5, 0, 0, Math.PI * 2);
+      ctx.moveTo(2, -3);
+      ctx.lineTo(-3, -9);
+      ctx.lineTo(-4, -3);
+      ctx.moveTo(11, 0);
+      ctx.lineTo(16, -4);
+      ctx.lineTo(15, 4);
+      ctx.fill();
+      ctx.restore();
+    }
     drawFlyingBirds('#2b1055');
-    drawLayer(layers.sunsetPalms, GROUND_Y - 190, 0.28);
+    drawLayer(layers.sunsetShore, GROUND_Y - 145, 0.18);
+    drawLayer(layers.sunsetPalms, GROUND_Y - 195, 0.3);
     drawVignette('sunset');
   }
 
@@ -5674,88 +6057,431 @@
     c.fill();
   }
 
+  function drawBackAccessory(c, back, w, h) {
+    if (!back) return;
+    const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+    const flap = Math.sin(t * 7) * 0.14;
+    c.save();
+    if (back === 'angelWings' || back === 'iceWings' || back === 'fireWings') {
+      const colMain = back === 'iceWings' ? '#caf0f8' : back === 'fireWings' ? '#ff922b' : '#ffffff';
+      const colInner = back === 'iceWings' ? '#48cae4' : back === 'fireWings' ? '#ffd43b' : '#e5dbff';
+      for (const s of [-1, 1]) {
+        c.save();
+        c.translate(s * w * 0.24, -h * 0.04);
+        c.scale(s, 1);
+        c.rotate(-0.18 + flap);
+        c.fillStyle = colMain;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.quadraticCurveTo(w * 0.48, -h * 0.36, w * 0.56, -h * 0.06);
+        c.quadraticCurveTo(w * 0.46, h * 0.12, w * 0.28, h * 0.16);
+        c.quadraticCurveTo(w * 0.16, h * 0.24, 0, h * 0.14);
+        c.closePath();
+        c.fill();
+        c.fillStyle = colInner;
+        c.beginPath();
+        c.ellipse(w * 0.26, -h * 0.03, w * 0.16, h * 0.07, -0.2, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+    } else if (back === 'fairyWings') {
+      for (const s of [-1, 1]) {
+        c.save();
+        c.translate(s * w * 0.25, -h * 0.05);
+        c.scale(s, 1);
+        c.rotate(flap * 1.2);
+        c.fillStyle = 'rgba(185, 251, 192, 0.78)';
+        c.strokeStyle = '#40c057';
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.ellipse(w * 0.22, -h * 0.1, w * 0.22, h * 0.11, -0.35, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.beginPath();
+        c.ellipse(w * 0.18, h * 0.08, w * 0.15, h * 0.08, 0.25, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+    } else if (back === 'batWings') {
+      c.fillStyle = '#241b4b';
+      for (const s of [-1, 1]) {
+        c.save();
+        c.translate(s * w * 0.24, -h * 0.05);
+        c.scale(s, 1);
+        c.rotate(-0.12 + flap);
+        c.beginPath();
+        c.moveTo(0, -2);
+        c.quadraticCurveTo(w * 0.36, -h * 0.34, w * 0.56, -h * 0.08);
+        c.quadraticCurveTo(w * 0.38, -h * 0.02, w * 0.36, h * 0.12);
+        c.quadraticCurveTo(w * 0.2, 0, 0, h * 0.14);
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
+    } else if (back === 'royalCape' || back === 'wizardCape' || back === 'starCape') {
+      const wave = Math.sin(t * 5) * 3;
+      c.fillStyle = back === 'royalCape' ? '#c92a2a' : back === 'wizardCape' ? '#4c2a85' : '#3b2878';
+      c.beginPath();
+      c.moveTo(-w * 0.28, -h * 0.08);
+      c.quadraticCurveTo(-w * 0.58, h * 0.22, -w * 0.48 + wave, h * 0.44);
+      c.lineTo(w * 0.36 + wave * 0.5, h * 0.4);
+      c.quadraticCurveTo(w * 0.42, h * 0.12, w * 0.26, -h * 0.08);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 2;
+      c.stroke();
+    } else if (back === 'ninjaTails') {
+      const wave = Math.sin(t * 9) * 4;
+      c.strokeStyle = '#e03131';
+      c.lineWidth = 4;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(-w * 0.32, -h * 0.26);
+      c.quadraticCurveTo(-w * 0.56, -h * 0.3 + wave * 0.5, -w * 0.72, -h * 0.18 + wave);
+      c.moveTo(-w * 0.32, -h * 0.22);
+      c.quadraticCurveTo(-w * 0.52, -h * 0.14 - wave * 0.4, -w * 0.66, -h * 0.04 - wave * 0.7);
+      c.stroke();
+    } else if (back === 'jetpack') {
+      c.fillStyle = '#adb5bd';
+      roundRect(c, -w * 0.52, -h * 0.14, w * 0.22, h * 0.38, 4);
+      c.fill();
+      c.fillStyle = '#495057';
+      c.fillRect(-w * 0.48, h * 0.22, w * 0.14, 5);
+      c.fillStyle = '#ff922b';
+      c.beginPath();
+      c.moveTo(-w * 0.47, h * 0.27);
+      c.lineTo(-w * 0.35, h * 0.27);
+      c.lineTo(-w * 0.41, h * 0.4 + Math.sin(t * 20) * 3);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+  }
+
+  function drawBlush(c, col, w, h) {
+    if (!col) return;
+    c.save();
+    c.fillStyle = col;
+    c.globalAlpha *= 0.42;
+    c.beginPath();
+    c.ellipse(-w * 0.2, -h * 0.02, w * 0.1, h * 0.048, 0, 0, Math.PI * 2);
+    c.ellipse(w * 0.28, -h * 0.02, w * 0.09, h * 0.045, 0, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+
   function drawAccessory(c, type, w, h) {
     const top = -h / 2;
+    const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
     c.save();
     c.shadowColor = 'transparent';
     if (type === 'sprout') {
       c.strokeStyle = '#2b8a3e';
       c.lineWidth = 2.5;
       c.beginPath();
-      c.moveTo(0, top + 4);
-      c.quadraticCurveTo(2, top - 4, 0, top - 9);
+      c.moveTo(0, top + 5);
+      c.quadraticCurveTo(3, top - 4, 0, top - 10);
       c.stroke();
       c.fillStyle = '#40c057';
       c.beginPath();
-      c.ellipse(-6, top - 10, 7, 3.5, -0.5, 0, Math.PI * 2);
-      c.ellipse(6, top - 11, 7, 3.5, 0.5, 0, Math.PI * 2);
+      c.ellipse(-7, top - 9, 7.5, 3.8, -0.45, 0, Math.PI * 2);
+      c.ellipse(7, top - 10, 7.5, 3.8, 0.45, 0, Math.PI * 2);
+      c.fill();
+      // 嫩芽頂端小白花
+      c.fillStyle = '#ffffff';
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        c.beginPath();
+        c.arc(Math.cos(a) * 3.5, top - 14 + Math.sin(a) * 3.5, 2.2, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = '#ffd43b';
+      c.beginPath();
+      c.arc(0, top - 14, 2, 0, Math.PI * 2);
       c.fill();
     } else if (type === 'bow') {
-      const bx = w * 0.22;
+      const bx = w * 0.2;
       const by = top + h * 0.1;
-      c.fillStyle = '#e64980';
-      c.beginPath();
-      c.moveTo(bx, by);
-      c.lineTo(bx - 10, by - 7);
-      c.lineTo(bx - 10, by + 7);
-      c.closePath();
-      c.moveTo(bx, by);
-      c.lineTo(bx + 10, by - 7);
-      c.lineTo(bx + 10, by + 7);
-      c.closePath();
-      c.fill();
+      // 緞帶垂尾
       c.fillStyle = '#c2255c';
+      c.beginPath();
+      c.moveTo(bx - 2, by + 2);
+      c.lineTo(bx - 8, by + 13);
+      c.lineTo(bx - 1, by + 10);
+      c.moveTo(bx + 2, by + 2);
+      c.lineTo(bx + 8, by + 13);
+      c.lineTo(bx + 1, by + 10);
+      c.fill();
+      // 立體雙蝴蝶結
+      c.fillStyle = '#ff4d8d';
+      c.beginPath();
+      c.ellipse(bx - 7, by, 7.5, 5.5, -0.25, 0, Math.PI * 2);
+      c.ellipse(bx + 7, by, 7.5, 5.5, 0.25, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#fff0f6';
       c.beginPath();
       c.arc(bx, by, 3.5, 0, Math.PI * 2);
       c.fill();
     } else if (type === 'halo') {
-      c.strokeStyle = '#fcc419';
-      c.lineWidth = 3;
-      if (!LITE) {
-        c.shadowColor = 'rgba(252,196,25,0.8)';
-        c.shadowBlur = 8;
-      }
+      c.strokeStyle = 'rgba(255, 224, 102, 0.38)';
+      c.lineWidth = 6.5;
       c.beginPath();
-      c.ellipse(0, top - 6, w * 0.3, 4.5, 0, 0, Math.PI * 2);
+      c.ellipse(0, top - 7, w * 0.32, 5, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 2.8;
       c.stroke();
     } else if (type === 'witchHat') {
       const brimY = top + h * 0.1;
+      c.fillStyle = '#4c2a85';
+      c.beginPath();
+      c.ellipse(0, brimY, w * 0.52, 5.5, 0, 0, Math.PI * 2);
+      c.fill();
       c.fillStyle = '#5f3dc4';
       c.beginPath();
-      c.moveTo(-w * 0.28, brimY);
-      c.lineTo(w * 0.12, brimY - 26);
-      c.lineTo(w * 0.28, brimY);
+      c.moveTo(-w * 0.3, brimY);
+      c.quadraticCurveTo(-w * 0.05, brimY - 18, w * 0.2, brimY - 27);
+      c.lineTo(w * 0.24, brimY - 21);
+      c.lineTo(w * 0.3, brimY);
       c.closePath();
       c.fill();
-      c.beginPath();
-      c.ellipse(0, brimY, w * 0.48, 5, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#fd7e14';
-      c.fillRect(-w * 0.23, brimY - 7, w * 0.46, 4);
+      c.fillStyle = '#ff922b';
+      c.fillRect(-w * 0.25, brimY - 7, w * 0.5, 4.5);
+      c.fillStyle = '#ffd43b';
+      c.fillRect(-4, brimY - 8, 8, 6);
     } else if (type === 'crown') {
       const baseY = top + h * 0.1;
-      const cw = w * 0.56;
-      c.fillStyle = '#f59f00';
-      c.strokeStyle = '#d9480f';
-      c.lineWidth = 1.5;
+      const cw = w * 0.6;
+      c.fillStyle = '#fcc419';
+      c.strokeStyle = '#b45309';
+      c.lineWidth = 1.6;
       c.beginPath();
       c.moveTo(-cw / 2, baseY);
-      c.lineTo(-cw / 2, baseY - 14);
-      c.lineTo(-cw / 4, baseY - 7);
-      c.lineTo(0, baseY - 17);
-      c.lineTo(cw / 4, baseY - 7);
-      c.lineTo(cw / 2, baseY - 14);
+      c.lineTo(-cw * 0.54, baseY - 14);
+      c.lineTo(-cw * 0.24, baseY - 7);
+      c.lineTo(0, baseY - 19);
+      c.lineTo(cw * 0.24, baseY - 7);
+      c.lineTo(cw * 0.54, baseY - 14);
       c.lineTo(cw / 2, baseY);
       c.closePath();
       c.fill();
       c.stroke();
+      for (const [gx, gy, col] of [[0, baseY - 6, '#ff4d6d'], [-cw * 0.28, baseY - 4, '#4de8ff'], [cw * 0.28, baseY - 4, '#51cf66']]) {
+        c.fillStyle = col;
+        c.beginPath();
+        c.arc(gx, gy, 2.4, 0, Math.PI * 2);
+        c.fill();
+      }
+    } else if (type === 'pirate') {
+      const by = top + h * 0.11;
+      // 紅頭巾與三角海盜船長帽
       c.fillStyle = '#e03131';
+      c.fillRect(-w * 0.36, by - 2, w * 0.72, 5);
+      c.fillStyle = '#1b1f2a';
       c.beginPath();
-      c.arc(0, baseY - 5, 2.5, 0, Math.PI * 2);
+      c.moveTo(-w * 0.5, by);
+      c.quadraticCurveTo(0, by - 24, w * 0.5, by);
+      c.quadraticCurveTo(0, by + 4, -w * 0.5, by);
       c.fill();
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.8;
+      c.stroke();
+      // 帽徽金色十字小圓章 + 帥氣單眼眼罩
+      c.fillStyle = '#fff3bf';
+      c.beginPath();
+      c.arc(0, by - 8, 3.5, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#1b1f2a';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(-w * 0.34, -h * 0.22);
+      c.lineTo(w * 0.34, -h * 0.1);
+      c.stroke();
+      c.fillStyle = '#1b1f2a';
+      c.beginPath();
+      c.arc(-w * 0.04, -h * 0.15, 4.2, 0, Math.PI * 2);
+      c.fill();
+    } else if (type === 'chef') {
+      const by = top + h * 0.1;
+      // 蓬鬆法式主廚高帽 + 紅領巾
+      c.fillStyle = '#ffffff';
+      c.strokeStyle = '#dee2e6';
+      c.lineWidth = 1.5;
+      for (const [dx, dy, r] of [[-9, -15, 7], [0, -18, 8.5], [9, -15, 7]]) {
+        c.beginPath();
+        c.arc(dx, by + dy, r, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+      c.fillRect(-w * 0.28, by - 11, w * 0.56, 11);
+      c.strokeRect(-w * 0.28, by - 11, w * 0.56, 11);
+      c.fillStyle = '#ff5a6e';
+      c.beginPath();
+      c.moveTo(-w * 0.22, h * 0.16);
+      c.lineTo(w * 0.22, h * 0.16);
+      c.lineTo(w * 0.06, h * 0.28);
+      c.closePath();
+      c.fill();
+    } else if (type === 'ninja') {
+      // 忍者赤紅護額與金屬額當
+      const hy = top + h * 0.18;
+      c.fillStyle = '#c92a2a';
+      c.fillRect(-w * 0.38, hy - 4, w * 0.76, 7);
+      c.fillStyle = '#ced4da';
+      c.fillRect(-8, hy - 3, 18, 5);
+      c.fillStyle = '#495057';
+      c.fillRect(-6, hy - 1.5, 2, 2);
+      c.fillRect(6, hy - 1.5, 2, 2);
+    } else if (type === 'pharaoh') {
+      // 古埃及藍金條紋法老頭冠與聖蛇徽
+      const by = top + h * 0.08;
+      c.fillStyle = '#1d4e89';
+      c.beginPath();
+      c.moveTo(-w * 0.44, by + 18);
+      c.lineTo(-w * 0.38, by - 8);
+      c.quadraticCurveTo(0, by - 18, w * 0.38, by - 8);
+      c.lineTo(w * 0.44, by + 18);
+      c.lineTo(w * 0.26, by + 18);
+      c.lineTo(w * 0.24, by + 1);
+      c.lineTo(-w * 0.24, by + 1);
+      c.lineTo(-w * 0.26, by + 18);
+      c.closePath();
+      c.fill();
+      c.fillStyle = '#ffd43b';
+      c.fillRect(-w * 0.34, by - 4, w * 0.68, 4);
+      c.fillRect(-w * 0.41, by + 5, w * 0.14, 3);
+      c.fillRect(w * 0.27, by + 5, w * 0.14, 3);
+      c.fillRect(-w * 0.43, by + 12, w * 0.15, 3);
+      c.fillRect(w * 0.28, by + 12, w * 0.15, 3);
+      c.fillStyle = '#ff922b';
+      c.beginPath();
+      c.arc(2, by - 9, 4, 0, Math.PI * 2);
+      c.fill();
+    } else if (type === 'astronaut') {
+      // 透明太空玻璃頭盔罩、高光弧線與通訊天線
+      c.strokeStyle = '#74c0fc';
+      c.lineWidth = 2.4;
+      c.fillStyle = 'rgba(165, 216, 255, 0.16)';
+      c.beginPath();
+      c.arc(0, -h * 0.08, w * 0.56, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.arc(0, -h * 0.08, w * 0.47, -2.35, -1.35);
+      c.stroke();
+      c.strokeStyle = '#adb5bd';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(-w * 0.36, top - 2);
+      c.lineTo(-w * 0.44, top - 12);
+      c.stroke();
+      c.fillStyle = '#ff6b6b';
+      c.beginPath();
+      c.arc(-w * 0.44, top - 13, 3, 0, Math.PI * 2);
+      c.fill();
+    } else if (type === 'strawberry') {
+      // 草莓籽點綴 + 翠綠草莓蒂葉帽與小白花
+      c.fillStyle = 'rgba(255, 243, 191, 0.85)';
+      for (const [sx, sy] of [[-8, 6], [6, 8], [-2, 14], [11, 2], [-11, -1]]) {
+        c.fillRect(sx, sy, 2, 2.5);
+      }
+      const by = top + 5;
+      c.fillStyle = '#2b8a3e';
+      for (const ang of [-0.9, -0.45, 0, 0.45, 0.9]) {
+        c.beginPath();
+        c.ellipse(Math.sin(ang) * 11, by + Math.cos(ang) * 2, 6.5, 3.2, ang * 0.5, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillRect(-1.5, by - 8, 3, 7);
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.arc(10, by - 2, 4, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#ffd43b';
+      c.beginPath();
+      c.arc(10, by - 2, 1.8, 0, Math.PI * 2);
+      c.fill();
+    } else if (type === 'iceCrown') {
+      // 冰雪水晶五尖皇冠
+      const by = top + h * 0.09;
+      c.fillStyle = '#caf0f8';
+      c.strokeStyle = '#0096c7';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(-w * 0.32, by);
+      c.lineTo(-w * 0.28, by - 12);
+      c.lineTo(-w * 0.14, by - 5);
+      c.lineTo(0, by - 20);
+      c.lineTo(w * 0.14, by - 5);
+      c.lineTo(w * 0.28, by - 12);
+      c.lineTo(w * 0.32, by);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.arc(0, by - 9, 2.5, 0, Math.PI * 2);
+      c.fill();
+    } else if (type === 'flameCrown') {
+      // 跳動烈焰魔角與火冠
+      const by = top + h * 0.1;
+      const flick = Math.sin(t * 14) * 2.5;
+      c.fillStyle = '#2b090c';
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(s * w * 0.18, by);
+        c.lineTo(s * w * 0.38, by - 14);
+        c.lineTo(s * w * 0.3, by + 3);
+        c.closePath();
+        c.fill();
+      }
+      c.fillStyle = '#ff5400';
+      c.beginPath();
+      c.moveTo(-11, by);
+      c.quadraticCurveTo(-8, by - 14, -4, by - 10);
+      c.quadraticCurveTo(0, by - 23 - flick, 4, by - 10);
+      c.quadraticCurveTo(8, by - 14, 11, by);
+      c.closePath();
+      c.fill();
+      c.fillStyle = '#ffd43b';
+      c.beginPath();
+      c.moveTo(-6, by);
+      c.quadraticCurveTo(0, by - 14 - flick * 0.7, 6, by);
+      c.closePath();
+      c.fill();
+    } else if (type === 'unicorn') {
+      // 彩虹花朵鬃毛與金色螺旋獨角獸角
+      const by = top + h * 0.08;
+      for (const [dx, dy, col] of [[-10, 1, '#ff8fab'], [-4, -1, '#ffd166'], [3, -1, '#72efdd'], [9, 1, '#b197fc']]) {
+        c.fillStyle = col;
+        c.beginPath();
+        c.arc(dx, by + dy, 4.5, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = '#ffd43b';
+      c.strokeStyle = '#e67700';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(-4, by - 2);
+      c.lineTo(3, by - 22);
+      c.lineTo(5, by - 2);
+      c.closePath();
+      c.fill();
+      c.stroke();
     } else if (type === 'visor') {
-      // 霓虹護目鏡
+      // 賽博耳機與霓虹護目鏡
       const vy = -h * 0.16;
+      c.strokeStyle = '#1b2447';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(0, -h * 0.12, w * 0.45, Math.PI * 1.08, -Math.PI * 0.08);
+      c.stroke();
+      c.fillStyle = '#ff4fd8';
+      c.fillRect(-w * 0.48, vy - 5, 5, 11);
+      c.fillRect(w * 0.48 - 5, vy - 5, 5, 11);
       if (!LITE) {
         c.shadowColor = 'rgba(77, 232, 255, 0.9)';
         c.shadowBlur = 8;
@@ -5765,41 +6491,54 @@
       c.fillStyle = '#4de8ff';
       c.fillRect(-w * 0.32, vy - 3, w * 0.64, 6);
       c.fillStyle = '#ffffff';
-      c.fillRect(-w * 0.26, vy - 2, 6, 2);
+      c.fillRect(-w * 0.26, vy - 2, 7, 2);
     } else if (type === 'horns') {
-      // 暗影小角
-      c.fillStyle = '#2b2d55';
+      // 暗影雙魔角與額間紫晶
+      c.fillStyle = '#221c44';
       for (const s of [-1, 1]) {
         c.beginPath();
-        c.moveTo(s * w * 0.12, top + 6);
-        c.lineTo(s * w * 0.34, top - 12);
-        c.lineTo(s * w * 0.3, top + 8);
+        c.moveTo(s * w * 0.13, top + 6);
+        c.quadraticCurveTo(s * w * 0.4, top - 4, s * w * 0.36, top - 15);
+        c.lineTo(s * w * 0.31, top + 8);
         c.closePath();
         c.fill();
       }
       c.fillStyle = '#ff5ec8';
-      c.fillRect(-w * 0.2, -h * 0.2, 4, 4);
-      c.fillRect(w * 0.2 - 4, -h * 0.2, 4, 4);
+      c.beginPath();
+      c.moveTo(0, top + 2);
+      c.lineTo(3.5, top + 7);
+      c.lineTo(0, top + 12);
+      c.lineTo(-3.5, top + 7);
+      c.closePath();
+      c.fill();
     } else if (type === 'orbit') {
-      // 環繞的小星星
-      const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
-      c.strokeStyle = 'rgba(212, 165, 255, 0.6)';
+      // 星河皇冠與雙軌道環繞星辰
+      c.fillStyle = '#ffd43b';
+      c.beginPath();
+      c.moveTo(-7, top + 3);
+      c.lineTo(0, top - 9);
+      c.lineTo(7, top + 3);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = 'rgba(212, 165, 255, 0.65)';
       c.lineWidth = 1.5;
       c.beginPath();
-      c.ellipse(0, -h * 0.05, w * 0.62, h * 0.2, -0.2, 0, Math.PI * 2);
+      c.ellipse(0, -h * 0.04, w * 0.64, h * 0.2, -0.22, 0, Math.PI * 2);
       c.stroke();
       for (let i = 0; i < 3; i++) {
-        const a = t * 1.6 + (i * Math.PI * 2) / 3;
-        const x = Math.cos(a) * w * 0.62;
-        const y = -h * 0.05 + Math.sin(a) * h * 0.2;
-        c.fillStyle = i === 0 ? '#fff3bf' : '#b197fc';
-        c.fillRect(Math.round(x - 2), Math.round(y - 2), 4, 4);
+        const a = t * 1.8 + (i * Math.PI * 2) / 3;
+        const x = Math.cos(a) * w * 0.64;
+        const y = -h * 0.04 + Math.sin(a) * h * 0.2;
+        c.fillStyle = i === 0 ? '#fff3bf' : i === 1 ? '#4de8ff' : '#ff8fab';
+        c.beginPath();
+        c.arc(x, y, 2.8, 0, Math.PI * 2);
+        c.fill();
       }
     }
     c.restore();
   }
 
-  // 在 (0,0) 繪製指定角色，高度為 size
+  // 在 (0,0) 繪製指定角色，高度為 size（依序繪製：背部翅膀/披風 → 漸層本體 → 腮紅 → 頭飾配件）
   function drawCharacter(c, id, size) {
     const ch = CHAR_MAP.get(id) || CHARACTERS[0];
     const sprite = getSprite(ch);
@@ -5807,10 +6546,14 @@
     let w = size * 0.85;
     if (sprite) {
       w = size * (sprite.width / sprite.height);
+    }
+    drawBackAccessory(c, ch.back, w, h);
+    if (sprite) {
       c.drawImage(sprite, -w / 2, -h / 2, w, h);
     } else {
       drawFallbackGhost(c, size, ch.tint);
     }
+    drawBlush(c, ch.blush, w, h);
     drawAccessory(c, ch.accessory, w, h);
   }
 
@@ -5968,16 +6711,25 @@
       }
       ctx.restore();
     }
-    // 炸彈擴散衝擊波
+    // 炸彈擴散雙重火金衝擊波與瞬間閃光
     if (game.shockwave) {
       const sw = game.shockwave;
-      const r = sw.t * Math.max(viewW, H) * 0.95;
+      const maxR = Math.max(viewW, H) * 1.05;
       ctx.save();
+      if (sw.t < 0.25) {
+        ctx.fillStyle = `rgba(255, 243, 191, ${(1 - sw.t / 0.25) * 0.28})`;
+        ctx.fillRect(0, 0, viewW, H);
+      }
       ctx.globalAlpha = Math.max(0, 1 - sw.t);
-      ctx.strokeStyle = '#ffd43b';
-      ctx.lineWidth = 10 * (1 - sw.t * 0.6);
+      ctx.strokeStyle = '#ff6b35';
+      ctx.lineWidth = 14 * (1 - sw.t * 0.55);
       ctx.beginPath();
-      ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+      ctx.arc(sw.x, sw.y, sw.t * maxR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff3bf';
+      ctx.lineWidth = 6 * (1 - sw.t * 0.5);
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.t * maxR * 0.78, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
