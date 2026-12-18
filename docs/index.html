@@ -16,7 +16,9 @@
   <link rel="preload" href="assets/fonts/press-start-2p-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/noto-sans-tc-subset.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261217a">
+  <link rel="stylesheet" href="style.css?v=20261217b">
+  <link rel="stylesheet" href="css/screens.css?v=20261217b">
+  <link rel="stylesheet" href="css/account.css?v=20261217b">
 </head>
 <body>
   <main id="game-wrap">
@@ -409,7 +411,20 @@
 
   <div id="toast-area" aria-live="polite"></div>
 
-  <script src="game.js?v=20261217a"></script>
+  <!-- 遊戲核心模組（依序同步載入，最後由 game.js 啟動並建立 window.FlappyKiro） -->
+  <script src="js/config.js?v=20261217b"></script>
+  <script src="js/save-audio.js?v=20261217b"></script>
+  <script src="js/state.js?v=20261217b"></script>
+  <script src="js/ghost.js?v=20261217b"></script>
+  <script src="js/scenes-layers-a.js?v=20261217b"></script>
+  <script src="js/scenes-layers-b.js?v=20261217b"></script>
+  <script src="js/scenes-draw.js?v=20261217b"></script>
+  <script src="js/pipes-decor.js?v=20261217b"></script>
+  <script src="js/pipes-draw.js?v=20261217b"></script>
+  <script src="js/hud.js?v=20261217b"></script>
+  <script src="js/ui.js?v=20261217b"></script>
+  <script src="js/gameplay.js?v=20261217b"></script>
+  <script src="game.js?v=20261217b"></script>
   <!-- 會員與雲端同步（選用）。cloud-config.js 未設定時只以訪客模式運作；Supabase SDK 只在需要時才載入 -->
   <script src="cloud-config.js"></script>
   <script src="cloud.js"></script>
