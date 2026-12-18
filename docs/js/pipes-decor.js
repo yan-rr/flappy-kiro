@@ -37,6 +37,11 @@
     graveyard: { spec: '#d0bfff', light: '#8c63bd', mid: '#4b2d73', dark: '#311b4f', edge: '#1c0e30', bounce: '#6d469c', cap: '#3f2463', rim: '#0d051a' },
     volcano: { spec: '#8a4a52', light: '#59282f', mid: '#2e1317', dark: '#1c0a0d', edge: '#0f0406', bounce: '#7a2519', cap: '#3b181d', rim: '#080203' },
     sky: { spec: '#ffffff', light: '#f4f9ff', mid: '#cdddf0', dark: '#9ab3cf', edge: '#6882a1', bounce: '#e6f2ff', cap: '#dceafa', rim: '#354b66' },
+    xmas: { spec: '#fff0f0', light: '#ff6b6b', mid: '#c92a2a', dark: '#8a161c', edge: '#4a080c', bounce: '#e03131', cap: '#b02020', rim: '#240305' },
+    lunar: { spec: '#ffe8cc', light: '#f24938', mid: '#b81414', dark: '#78090e', edge: '#3d0306', bounce: '#d9381e', cap: '#9e1111', rim: '#210103' },
+    candy: { spec: '#ffffff', light: '#ffb8d2', mid: '#eb5e94', dark: '#b03568', edge: '#661638', bounce: '#ff8cb8', cap: '#d94882', rim: '#36081b' },
+    ocean: { spec: '#e6fcff', light: '#66e0f0', mid: '#1296b0', dark: '#0a5e75', edge: '#043242', bounce: '#38c6de', cap: '#0e7c94', rim: '#021a24' },
+    carnival: { spec: '#ffe3ff', light: '#d670ff', mid: '#842ea3', dark: '#52186b', edge: '#2a083b', bounce: '#ae47cf', cap: '#6e238c', rim: '#160321' },
     // 3 種隨機穿插的稀有華麗造型
     sakura: { spec: '#fff0f6', light: '#ffa8c5', mid: '#d94882', dark: '#9e2657', edge: '#631234', bounce: '#ff7aa8', cap: '#c73872', rim: '#330619' },
     amethyst: { spec: '#f3d9fa', light: '#c79eff', mid: '#7946e3', dark: '#4f27a8', edge: '#2b1269', bounce: '#9d6bff', cap: '#6837cf', rim: '#16073b' },
@@ -1288,6 +1293,104 @@
       for (let yy = y + 14; yy < y + h - 8; yy += 22) {
         drawHexBolt(x + 9.5, yy, 3.8, '#e9ecef', '#1b1f22');
         drawHexBolt(x + w - 9.5, yy, 3.8, '#e9ecef', '#1b1f22');
+      }
+    } else if (style === 'xmas') {
+      // 聖誕拐杖糖斜紋緞帶 ＋ 松針冬青葉與紅莓果串
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+      for (let sy = y - w; sy < y + h + w; sy += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x, sy);
+        ctx.lineTo(x + w, sy + w * 0.55);
+        ctx.lineTo(x + w, sy + w * 0.55 + 12);
+        ctx.lineTo(x, sy + 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffd43b';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x, sy + 13.5);
+        ctx.lineTo(x + w, sy + w * 0.55 + 13.5);
+        ctx.stroke();
+      }
+      for (let yy = y + 26; yy < y + h - 18; yy += 54) {
+        drawMiniLeaf(x + w * 0.5 - 7, yy, -0.55, '#2b8a3e', '#0b3d18', 1.05);
+        drawMiniLeaf(x + w * 0.5 + 7, yy, 0.55, '#2f9e44', '#0b3d18', 1.05);
+        for (const [bx, by] of [[-2.5, 1], [2.5, 1], [0, -3]]) {
+          ctx.fillStyle = '#ff2a5f';
+          ctx.beginPath();
+          ctx.arc(x + w * 0.5 + bx, yy + by, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (style === 'lunar') {
+      // 宮廷朱紅雕金祥雲箍環 ＋ 菱形紅底金「福」字牌浮雕
+      for (let yy = y + 24; yy < y + h - 16; yy += 52) {
+        ctx.fillStyle = '#5c080c';
+        ctx.fillRect(x + 3, yy - 5, w - 6, 10);
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(x + 3, yy - 3.5, w - 6, 7);
+        ctx.fillStyle = '#fff3bf';
+        ctx.fillRect(x + 8, yy - 2, w - 16, 2);
+        // 菱形春聯金福徽章
+        ctx.save();
+        ctx.translate(x + w * 0.5, yy + 22);
+        if (yy + 32 < y + h) {
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = '#ffd43b';
+          ctx.fillRect(-10, -10, 20, 20);
+          ctx.fillStyle = '#c92a2a';
+          ctx.fillRect(-7.5, -7.5, 15, 15);
+          ctx.fillStyle = '#ffe066';
+          ctx.fillRect(-3.5, -3.5, 7, 7);
+        }
+        ctx.restore();
+      }
+    } else if (style === 'candy') {
+      // 酥脆威化餅乾夾心橫帶 ＋ 繽紛軟糖寶石與彩色糖珠（Sprinkles）
+      const spCols = ['#ffd43b', '#4cc9f0', '#ffffff', '#80ed99', '#c77dff'];
+      for (let yy = y + 20, idx = 0; yy < y + h - 14; yy += 44, idx++) {
+        ctx.fillStyle = '#e09f5a';
+        ctx.fillRect(x + 3, yy, w - 6, 11);
+        ctx.fillStyle = '#fff5f8';
+        ctx.fillRect(x + 3, yy + 3.5, w - 6, 4);
+        drawMiniGem(x + w * 0.5, yy + 5.5, 5.8, idx % 2 === 0 ? '#4cc9f0' : '#ffd43b', '#ffffff', '#fff0f6');
+        for (let s = 0; s < 4; s++) {
+          ctx.fillStyle = spCols[(idx + s) % spCols.length];
+          roundRect(ctx, x + 12 + s * 14, yy + 22, 6, 2.8, 1.4);
+          ctx.fill();
+        }
+      }
+    } else if (style === 'ocean') {
+      // 海神波浪凹槽紋 ＋ 黃金扇貝、珊瑚枝與發光夜明珠
+      ctx.fillStyle = 'rgba(3, 35, 52, 0.32)';
+      for (const fx of [0.2, 0.4, 0.6, 0.8]) {
+        ctx.fillRect(Math.round(x + w * fx) - 2, y + 6, 4, Math.max(0, h - 12));
+      }
+      for (let yy = y + 28, idx = 0; yy < y + h - 18; yy += 54, idx++) {
+        if (idx % 2 === 0) {
+          drawScallopShell(x + w * 0.5, yy, 8.5, '#ffd6e0', '#ad2856');
+        } else {
+          drawMiniGem(x + w * 0.5, yy, 6.2, '#e3fafc', '#ffffff', '#90e0ef');
+        }
+      }
+    } else if (style === 'carnival') {
+      // 嘉年華馬戲菱格金邊彩帶 ＋ 霓虹星芒徽章
+      for (let yy = y + 22, idx = 0; yy < y + h - 16; yy += 46, idx++) {
+        ctx.fillStyle = '#3b0a52';
+        ctx.fillRect(x + 3, yy - 5, w - 6, 12);
+        for (let dx = 6, k = 0; dx < w - 12; dx += 12, k++) {
+          ctx.fillStyle = (k + idx) % 2 === 0 ? '#ffd43b' : '#ff4d6d';
+          ctx.beginPath();
+          ctx.moveTo(x + dx + 6, yy - 4);
+          ctx.lineTo(x + dx + 12, yy + 1);
+          ctx.lineTo(x + dx + 6, yy + 6);
+          ctx.lineTo(x + dx, yy + 1);
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (yy + 24 < y + h - 10) {
+          drawSparkleStar(x + w * 0.5, yy + 23, 6, '#fff3bf', 'rgba(255, 212, 59, 0.35)');
+        }
       }
     }
 

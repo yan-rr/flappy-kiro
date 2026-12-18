@@ -3,7 +3,7 @@
 /* =============================================================================
  * 檔案：docs/game.js（遊戲啟動總入口）
  * 職責：建立 requestAnimationFrame 固定子步長主迴圈、綁定鍵盤／滑鼠／觸控與介面按鈕事件、
- *       依序啟動畫布與 10 大場景圖層，並對外公開 window.FlappyKiro 介面供雲端會員
+ *       依序啟動畫布與 15 大場景圖層，並對外公開 window.FlappyKiro 介面供雲端會員
  *       （cloud.js）與任務成長系統（progress.js）串接。
  *
  * 模組化目錄導覽：
@@ -12,9 +12,10 @@
  *   - docs/js/state.js           DOM 參照、畫布自適應縮放、世界狀態、障礙物與粒子生成
  *   - docs/js/ghost.js           小幽靈圖片上色快取與 18 種角色造型配件繪製
  *   - docs/js/scenes-layers-a.js 視差圖層引擎與第 1～5 場景背景圖層建構
- *   - docs/js/scenes-layers-b.js 第 6～10 場景背景圖層建構
- *   - docs/js/scenes-draw.js     10 大場景即時動態背景、地面、淡入轉場與縮圖繪製
- *   - docs/js/pipes-decor.js     19 種水管 3D 圓柱材質調色盤、浮雕零件與管身裝飾
+ *   - docs/js/scenes-layers-b.js 第 6～10 場景背景圖層建構（含火山熔岩動態河道）
+ *   - docs/js/scenes-layers-c.js 第 11～15 場景背景圖層建構（聖誕、新年、跑跑薑餅人三主題）
+ *   - docs/js/scenes-draw.js     15 大場景即時動態背景、地面、淡入轉場與縮圖繪製
+ *   - docs/js/pipes-decor.js     24 種水管 3D 圓柱材質調色盤、浮雕零件與管身裝飾
  *   - docs/js/pipes-draw.js      華麗管口柱頭、管外立體浮雕、特殊機關管與雷射繪製
  *   - docs/js/hud.js             小怪、金幣、道具徽章、特效濾鏡、HUD 與總繪製 render()
  *   - docs/js/ui.js              主選單、商店、成就、設定、紀錄排行榜與畫面切換

@@ -1111,29 +1111,65 @@ button.lv-card:focus-visible {
   min-width: 0;
 }
 
-/* 平板與桌機：主選單分成左右兩欄，不需捲動 */
+/* 平板與桌機：主選單分成左右兩欄，15 種場景（5×3）一覽無遺且不需捲動 */
 @media (min-width: 860px) and (min-height: 600px) {
   .card.menu-card {
-    width: min(100%, 880px);
+    width: min(100%, 930px);
     display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    column-gap: 40px;
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+    column-gap: 34px;
     align-items: center;
-    padding: 30px 36px 32px;
+    padding: 16px 30px 18px;
   }
 
   .menu-card > .account-chip {
     grid-column: 1 / -1;
     justify-self: center;
-    margin: -6px auto 14px;
+    margin: -2px auto 6px;
   }
 
   .menu-card .menu-main .field-label:first-child {
     margin-top: 0;
   }
 
+  .menu-card .menu-main .field-label {
+    margin-top: 9px;
+    margin-bottom: 5px;
+  }
+
+  .menu-card .scene-picker {
+    gap: 6px;
+  }
+
+  .menu-card .scene-picker button {
+    padding: 3px 3px 4px;
+  }
+
+  .menu-card .scene-picker button canvas {
+    aspect-ratio: 16 / 10;
+    margin-bottom: 2px;
+  }
+
   .menu-card .menu-main .btn.big {
-    margin-top: 20px;
+    margin-top: 10px;
+    padding: 13px 16px;
+  }
+
+  .menu-card .menu-grid {
+    margin-top: 8px;
+    gap: 7px;
+  }
+
+  .menu-card .btn.tile {
+    padding: 8px 6px;
+  }
+
+  .menu-card .help {
+    margin-top: 6px;
+  }
+
+  .menu-card .help summary {
+    padding-block: 6px;
   }
 }
 

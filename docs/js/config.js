@@ -172,6 +172,11 @@
     { id: 'graveyard', name: '萬聖墓園', icon: '✞' },
     { id: 'volcano', name: '火山熔岩', icon: '❖' },
     { id: 'sky', name: '天空之城', icon: '✧' },
+    { id: 'xmas', name: '聖誕小鎮', icon: '❅' },
+    { id: 'lunar', name: '農曆新年', icon: '◈' },
+    { id: 'candy', name: '糖果王國', icon: '♥' },
+    { id: 'ocean', name: '珊瑚海宮', icon: '≋' },
+    { id: 'carnival', name: '夢幻樂園', icon: '★' },
   ];
   // 從玩家選擇的起始場景開始，每 15 分切換到下一個，全部場景依序循環
   const sceneIndexFor = (score) => (FK.save.prefs.startScene + Math.floor(score / CONFIG.scenePoints)) % SCENES.length;

@@ -12,6 +12,8 @@
     TILE,
     layers,
     skyWaterfalls,
+    volcanoConesList,
+    volcanoFalls,
     makeLayer,
     paintHills,
     paintFluffyCluster,
@@ -814,7 +816,8 @@
         c.stroke();
       }
     });
-    layers.volcanoCones = makeLayer(335, 91, (c, rnd, h) => {
+    volcanoConesList.length = 0;
+    layers.volcanoCones = makeLayer(335, 91, (c, rnd, h, primary) => {
       // 遠景暗紅連峰
       paintHills('#360d13', 6, 150, 230, 95, 145)(c, rnd, h);
       const cones = [
@@ -824,13 +827,14 @@
       ];
       for (const [cx, ch, bw] of cones) {
         const topY = h - ch;
+        if (primary) volcanoConesList.push({ cx, topY, ch, h });
         // 火山口向上噴發的煙柱與火光
-        const plume = c.createRadialGradient(cx, topY - 12, 6, cx, topY - 12, 68);
-        plume.addColorStop(0, 'rgba(255, 214, 102, 0.75)');
-        plume.addColorStop(0.5, 'rgba(255, 84, 0, 0.38)');
+        const plume = c.createRadialGradient(cx, topY - 12, 6, cx, topY - 12, 74);
+        plume.addColorStop(0, 'rgba(255, 224, 115, 0.82)');
+        plume.addColorStop(0.5, 'rgba(255, 84, 0, 0.42)');
         plume.addColorStop(1, 'rgba(255, 84, 0, 0)');
         c.fillStyle = plume;
-        c.fillRect(cx - 68, Math.max(0, topY - 80), 136, 110);
+        c.fillRect(cx - 74, Math.max(0, topY - 86), 148, 118);
 
         // 雙面受光火山錐
         c.fillStyle = '#3b1016';
@@ -850,28 +854,31 @@
         c.closePath();
         c.fill();
 
-        // 火山口沸騰岩漿與分岔熔岩河
-        c.fillStyle = '#ff5400';
-        c.fillRect(cx - 25, topY - 2, 50, 9);
-        c.fillStyle = '#fff3bf';
-        c.fillRect(cx - 16, topY - 1, 32, 5);
-        for (const [lw, col] of [[6, '#ff5400'], [2.5, '#ffd166']]) {
+        // 火山口沸騰岩漿與分岔熔岩河道底槽（即時向下流動的亮橘金白岩漿浪潮於 drawVolcanoScene 疊加繪製）
+        c.fillStyle = '#a82000';
+        c.fillRect(cx - 27, topY - 2, 54, 10);
+        c.fillStyle = '#ff6000';
+        c.fillRect(cx - 23, topY - 1, 46, 7);
+        c.fillStyle = '#ffe066';
+        c.fillRect(cx - 14, topY, 28, 4);
+        for (const [lw, col] of [[10, '#4f0c10'], [6.5, '#cc3300'], [3.2, '#ff7b00']]) {
           c.strokeStyle = col;
           c.lineWidth = lw;
           c.lineCap = 'round';
           c.beginPath();
           c.moveTo(cx - 10, topY + 5);
-          c.quadraticCurveTo(cx - 32, topY + ch * 0.45, cx - 18, h - 18);
+          c.quadraticCurveTo(cx - 34, topY + ch * 0.45, cx - 20, h - 14);
           c.moveTo(cx + 8, topY + 5);
-          c.quadraticCurveTo(cx + 30, topY + ch * 0.4, cx + 56, h - 12);
-          c.moveTo(cx + 22, topY + ch * 0.38);
-          c.quadraticCurveTo(cx + 8, topY + ch * 0.65, cx + 14, h - 10);
+          c.quadraticCurveTo(cx + 32, topY + ch * 0.42, cx + 58, h - 10);
+          c.moveTo(cx + 21, topY + ch * 0.36);
+          c.quadraticCurveTo(cx + 7, topY + ch * 0.65, cx + 14, h - 8);
           c.stroke();
         }
       }
     });
-    layers.volcanoMid = makeLayer(195, 93, (c, rnd, h) => {
-      // 中景玄武岩斷崖平台與熔岩瀑布
+    volcanoFalls.length = 0;
+    layers.volcanoMid = makeLayer(195, 93, (c, rnd, h, primary) => {
+      // 中景玄武岩斷崖平台與動態傾瀉熔岩瀑布底層
       for (const [px, pw, ph] of [[40, 210, 128], [355, 225, 112], [680, 230, 138]]) {
         c.fillStyle = '#26090e';
         c.beginPath();
@@ -883,19 +890,34 @@
         c.fill();
         c.fillStyle = '#5c1920';
         c.fillRect(px, h - ph, pw, 5);
-        // 傾瀉而下的熾熱熔岩瀑布
-        const fx = px + pw * 0.46;
-        const g = c.createRadialGradient(fx + 10, h - 12, 4, fx + 10, h - 12, 44);
-        g.addColorStop(0, 'rgba(255, 214, 102, 0.7)');
+        // 傾瀉而下的熾熱熔岩瀑布河道與火光暈（動態岩漿流絲與飛濺火池於 drawVolcanoScene 即時繪製）
+        const fx = Math.round(px + pw * 0.45);
+        const fw = 24;
+        const wy = h - ph + 2;
+        const fh = ph - 2;
+        if (primary) volcanoFalls.push({ x: fx, y: wy, w: fw, h: fh });
+        c.fillStyle = '#140306';
+        c.fillRect(fx - 3, wy - 2, fw + 6, 8);
+        const g = c.createRadialGradient(fx + fw * 0.5, h - 12, 4, fx + fw * 0.5, h - 12, 48);
+        g.addColorStop(0, 'rgba(255, 214, 102, 0.78)');
+        g.addColorStop(0.55, 'rgba(255, 94, 0, 0.36)');
         g.addColorStop(1, 'rgba(255, 84, 0, 0)');
         c.fillStyle = g;
-        c.fillRect(fx - 34, h - 56, 88, 56);
-        c.fillStyle = '#ff5400';
-        c.fillRect(fx, h - ph + 2, 20, ph - 2);
-        c.fillStyle = '#ffd166';
-        c.fillRect(fx + 4, h - ph + 2, 11, ph - 2);
-        c.fillStyle = '#fff9db';
-        c.fillRect(fx + 7, h - ph + 2, 4, ph - 2);
+        c.fillRect(fx - 36, h - 60, fw + 72, 60);
+        const lg = c.createLinearGradient(fx, wy, fx, h);
+        lg.addColorStop(0, '#ff8800');
+        lg.addColorStop(0.45, '#e84100');
+        lg.addColorStop(1, '#b82500');
+        c.fillStyle = lg;
+        c.beginPath();
+        c.moveTo(fx + 1, wy);
+        c.lineTo(fx + fw - 1, wy);
+        c.lineTo(fx + fw + 4, h);
+        c.lineTo(fx - 4, h);
+        c.closePath();
+        c.fill();
+        c.fillStyle = 'rgba(255, 196, 77, 0.65)';
+        c.fillRect(fx + 4, wy, fw - 8, fh);
       }
       // 黑曜石天然拱橋
       for (const ax of [285, 615]) {
@@ -1191,6 +1213,7 @@
       c.fillStyle = '#ffffff';
       c.fillRect(-10, 118, TILE + 20, 20);
     });
+    if (FK.buildSceneLayersC) FK.buildSceneLayersC();
   }
 
 

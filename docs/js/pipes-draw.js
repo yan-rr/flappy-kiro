@@ -453,6 +453,87 @@
       for (const rx of [x + 12, x + 29, x + w - 29, x + w - 12]) {
         drawHexBolt(rx, cy, 4.5, '#f1f3f5', '#16191c');
       }
+    } else if (style === 'xmas') {
+      // 聖誕厚雪糖霜冠頂 ＋ 紅色緞帶蝴蝶結與雙顆發光金鈴鐺
+      const snowY = isTop ? y + h - 8 : y + 2;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + 3, snowY, w - 6, 6);
+      for (let sx = x + 9; sx <= x + w - 9; sx += 13) {
+        ctx.beginPath();
+        ctx.arc(sx, isTop ? snowY : snowY + 6, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawMiniLeaf(x + w * 0.5 - 12, cy, -0.4, '#2b8a3e', '#0b3d18', 1.15);
+      drawMiniLeaf(x + w * 0.5 + 12, cy, 0.4, '#2f9e44', '#0b3d18', 1.15);
+      ctx.fillStyle = '#e03131';
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.5, cy);
+      ctx.lineTo(x + w * 0.5 - 11, cy - 6);
+      ctx.lineTo(x + w * 0.5 - 9, cy + 6);
+      ctx.moveTo(x + w * 0.5, cy);
+      ctx.lineTo(x + w * 0.5 + 11, cy - 6);
+      ctx.lineTo(x + w * 0.5 + 9, cy + 6);
+      ctx.fill();
+      for (const bx of [-3.8, 3.8]) {
+        ctx.fillStyle = '#ffd43b';
+        ctx.beginPath();
+        ctx.arc(x + w * 0.5 + bx, cy + 3.5, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#7f4f24';
+        ctx.beginPath();
+        ctx.arc(x + w * 0.5 + bx, cy + 5, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (style === 'lunar') {
+      // 宮廷琉璃金瓦簷邊 ＋ 翠玉與黃金雙瑞獸銅釘柱頭
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(x + 3, y + 2.5, w - 6, 4.5);
+      ctx.fillRect(x + 3, y + h - 7, w - 6, 4.5);
+      drawMiniGem(x + 17, cy, 5.2, '#20c997', '#e6fcf5', '#ffd43b');
+      drawMiniGem(x + w * 0.5, cy, 6.8, '#ffd43b', '#ffffff', '#fff3bf');
+      drawMiniGem(x + w - 17, cy, 5.2, '#20c997', '#e6fcf5', '#ffd43b');
+    } else if (style === 'candy') {
+      // 濃郁白色皇家糖霜垂滴冠口 ＋ 櫻桃紅與薄荷藍軟糖球
+      const dripBase = isTop ? y + h - 9 : y + 2;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + 3, dripBase, w - 6, 7);
+      for (let dx = x + 9, k = 0; dx <= x + w - 9; dx += 12, k++) {
+        const dr = k % 2 === 0 ? 5.2 : 3.6;
+        ctx.beginPath();
+        ctx.arc(dx, isTop ? dripBase : dripBase + 7, dr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawMiniGem(x + 18, cy, 5.2, '#4cc9f0', '#ffffff', '#fff0f6');
+      drawMiniGem(x + w * 0.5, cy, 6.6, '#ff2a5f', '#ffffff', '#fff3bf');
+      drawMiniGem(x + w - 18, cy, 5.2, '#ffd43b', '#ffffff', '#fff0f6');
+    } else if (style === 'ocean') {
+      // 人魚海宮珍珠貝冠柱頭：中央粉色大扇貝 ＋ 左右發光深海珍珠
+      ctx.fillStyle = 'rgba(202, 248, 255, 0.45)';
+      ctx.fillRect(x + 4, y + 3, w - 8, 3);
+      drawScallopShell(x + w * 0.5, cy + 2, 9.2, '#ffc8dd', '#9e1c4e');
+      for (const px2 of [x + 16, x + w - 16]) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px2, cy, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#90e0ef';
+        ctx.beginPath();
+        ctx.arc(px2 + 1.4, cy + 1.4, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (style === 'carnival') {
+      // 嘉年華馬戲團金邊霓虹跑馬燈柱頭（燈泡隨時間交替閃爍！）
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(x + 3, y + 2.5, w - 6, 3.5);
+      ctx.fillRect(x + 3, y + h - 6, w - 6, 3.5);
+      const blink = Math.floor(game.time * 5);
+      for (let bx = x + 11, k = 0; bx <= x + w - 11; bx += 13, k++) {
+        const on = (k + blink) % 2 === 0;
+        ctx.fillStyle = on ? '#fff9db' : k % 2 === 0 ? '#ff4d6d' : '#4cc9f0';
+        ctx.beginPath();
+        ctx.arc(bx, cy, on ? 4.2 : 3.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else {
       for (const rx of [x + 10, x + w - 10]) {
         drawHexBolt(rx, cy, 3.8, '#e9ecef', '#1b1f22');
@@ -587,6 +668,86 @@
         drawMiniGear(x - vco + 10, gy + subOff, 6.6, -ang * 1.5, '#ff922b', '#c92a2a', '#063d2c', 6);
         drawMiniGear(x + pw + vco - 2, gy, 10.2, -ang, '#ffd43b', '#e67700', '#063d2c', 8);
         drawMiniGear(x + pw + vco - 10, gy + subOff, 6.6, ang * 1.5, '#ff922b', '#c92a2a', '#063d2c', 6);
+      }
+    } else if (style === 'lunar') {
+      // 農曆新年：上下管口飛簷兩側懸掛隨風輕擺的迷你大紅流蘇宮燈！
+      const sway = Math.sin(game.time * 3.2 + p.phase) * 2.2;
+      for (const [capY, ch] of [[top - topCh, topCh], [bottom, botCh]]) {
+        const ly = capY + ch + 8;
+        if (ly > GROUND_Y - 12) continue;
+        for (const lx of [x - vco + 3, x + pw + vco - 3]) {
+          ctx.strokeStyle = '#ffd43b';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(lx, capY + ch - 2);
+          ctx.lineTo(lx + sway, ly - 5);
+          ctx.moveTo(lx + sway, ly + 5);
+          ctx.lineTo(lx + sway * 1.3, ly + 11);
+          ctx.stroke();
+          ctx.fillStyle = '#e03131';
+          ctx.beginPath();
+          ctx.ellipse(lx + sway, ly, 5.2, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffd43b';
+          ctx.fillRect(lx + sway - 3, ly - 6.5, 6, 2);
+          ctx.fillRect(lx + sway - 2.5, ly + 4.8, 5, 2);
+        }
+      }
+    } else if (style === 'xmas') {
+      // 聖誕小鎮：管身外側突出的翠綠冬青葉與紅莓果簇
+      for (const [sy, sh] of segments) {
+        if (sh < 44) continue;
+        for (let yy = sy + 24, idx = 0; yy < sy + sh - 16; yy += 48, idx++) {
+          const onRight = (idx + p.decoSeed) % 2 === 0;
+          const ex = onRight ? x + pw + 1 : x - 1;
+          const dir = onRight ? 1 : -1;
+          drawMiniLeaf(ex + dir * 2, yy, dir * 0.55, '#2f9e44', '#0b3d18', 0.95);
+          ctx.fillStyle = '#ff2a5f';
+          ctx.beginPath();
+          ctx.arc(ex + dir * 2, yy - 2, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (style === 'candy') {
+      // 糖果王國：管口兩側鑲嵌粉藍螺旋棒棒糖圓徽章
+      for (const [capY, ch] of [[top - topCh, topCh], [bottom, botCh]]) {
+        const cy2 = capY + ch * 0.5;
+        for (const [lx, col] of [[x - vco + 1, '#4cc9f0'], [x + pw + vco - 1, '#ffd43b']]) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(lx, cy2, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(lx, cy2, 4.2, 0, Math.PI);
+          ctx.fill();
+        }
+      }
+    } else if (style === 'ocean') {
+      // 珊瑚海宮：管身兩側探出的粉紅小珊瑚枝與海星點綴
+      for (const [sy, sh] of segments) {
+        if (sh < 48) continue;
+        const my = sy + sh * 0.5;
+        const onRight = p.decoSeed % 2 === 0;
+        const ex = onRight ? x + pw : x;
+        const dir = onRight ? 1 : -1;
+        ctx.strokeStyle = '#ff6b9d';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ex, my + 6);
+        ctx.quadraticCurveTo(ex + dir * 8, my + 2, ex + dir * 7, my - 9);
+        ctx.moveTo(ex + dir * 4, my);
+        ctx.lineTo(ex + dir * 9, my - 3);
+        ctx.stroke();
+        drawStarfish(onRight ? x - 1 : x + pw + 1, my, 6.2, '#ffd166', '#fff9db', 0.3);
+      }
+    } else if (style === 'carnival') {
+      // 夢幻樂園：管口兩側閃耀嘉年華金星耳飾
+      for (const [capY, ch] of [[top - topCh, topCh], [bottom, botCh]]) {
+        const cy2 = capY + ch * 0.5;
+        drawSparkleStar(x - vco + 1, cy2, 5.8, '#ffd43b', 'rgba(255, 77, 109, 0.45)');
+        drawSparkleStar(x + pw + vco - 1, cy2, 5.8, '#4cc9f0', 'rgba(255, 212, 59, 0.45)');
       }
     }
   }

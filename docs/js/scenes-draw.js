@@ -21,6 +21,7 @@
     mulberry32,
     roundRect,
     cachedGradient,
+    keepWhere,
     mainCtx,
     fadeCanvas,
     fadeCtx,
@@ -36,6 +37,10 @@
     nightCampfires,
     nightOwls,
     spaceDishes,
+    volcanoConesList,
+    volcanoFalls,
+    candyFalls,
+    carnivalWheels,
     cloudSprite,
   } = FK;
 
@@ -121,7 +126,7 @@
       m.x += m.vx * dt;
       m.y += m.vy * dt;
     }
-    ambient.meteors = ambient.meteors.filter((m) => m.age < m.life);
+    keepWhere(ambient.meteors, (m) => m.age < m.life);
     for (const s of ambient.snowflakes) {
       s.x -= (speed * 0.25 - Math.sin(game.time * 1.8 + s.sway) * 18) * dt;
       s.y += s.vy * dt;
@@ -1496,8 +1501,130 @@
       ctx.fill();
     }
 
-    drawLayer(layers.volcanoCones, GROUND_Y - 335, 0.06);
-    drawLayer(layers.volcanoMid, GROUND_Y - 195, 0.14);
+    const coneLayerY = GROUND_Y - 335;
+    drawLayer(layers.volcanoCones, coneLayerY, 0.06);
+    // 1) 遠景火山口動態沸騰噴發火泉 ＋ 沿三道蜿蜒河槽持續往下奔流的熾熱岩漿浪潮！
+    const coneOff = (((scene.scroll * 0.06) % TILE) + TILE) % TILE;
+    for (const cone of volcanoConesList) {
+      for (let shift = -coneOff; shift < viewW; shift += TILE) {
+        const cx = cone.cx + shift;
+        if (cx < -110 || cx > viewW + 110) continue;
+        const topY = coneLayerY + cone.topY;
+        const botH = coneLayerY + cone.h;
+        const ch = cone.ch;
+
+        // 火山口呼吸翻湧金紅火光與向上噴濺落下的熔岩火珠
+        const boil = 0.5 + 0.5 * Math.sin(game.time * 6.2 + cone.cx);
+        ctx.fillStyle = `rgba(255, 236, 153, ${0.55 + boil * 0.35})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, topY + 2, 16 + boil * 4, 3.5 + boil * 1.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        for (let k = 0; k < 4; k++) {
+          const u = (game.time * 0.92 + k * 0.25 + cone.cx * 0.01) % 1;
+          const dir = k % 2 === 0 ? -1 : 1;
+          const spread = (6 + (k % 3) * 7) * dir;
+          const bx = cx + spread * u;
+          const by = topY - Math.sin(u * Math.PI) * (20 + (k % 2) * 11) + u * u * 10;
+          ctx.fillStyle = u < 0.45 ? '#fff9db' : '#ff922b';
+          ctx.globalAlpha = 1 - u * 0.75;
+          ctx.beginPath();
+          ctx.arc(bx, by, 2.8 - u * 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 三條分岔火山斜坡熔岩河：以二次貝茲曲線計算連續往下滑落的亮黃／金橘岩漿流脈
+        const streams = [
+          [cx - 10, topY + 5, cx - 34, topY + ch * 0.45, cx - 20, botH - 14, 0.46, 0.0],
+          [cx + 8, topY + 5, cx + 32, topY + ch * 0.42, cx + 58, botH - 10, 0.52, 0.17],
+          [cx + 21, topY + ch * 0.36, cx + 7, topY + ch * 0.65, cx + 14, botH - 8, 0.58, 0.35],
+        ];
+        for (const [x0, y0, qx, qy, x1, y1, spd, phaseOff] of streams) {
+          for (let j = 0; j < 7; j++) {
+            const t = (j / 7 + game.time * spd + phaseOff) % 1;
+            const mt = 1 - t;
+            const px = mt * mt * x0 + 2 * mt * t * qx + t * t * x1;
+            const py = mt * mt * y0 + 2 * mt * t * qy + t * t * y1;
+            // 取下一小步切線方向，拉出順著山坡流淌的液態火舌長條
+            const t2 = Math.min(1, t + 0.055);
+            const mt2 = 1 - t2;
+            const px2 = mt2 * mt2 * x0 + 2 * mt2 * t2 * qx + t2 * t2 * x1;
+            const py2 = mt2 * mt2 * y0 + 2 * mt2 * t2 * qy + t2 * t2 * y1;
+            const fade = Math.sin(t * Math.PI);
+            ctx.strokeStyle = `rgba(255, 180, 45, ${0.45 + fade * 0.5})`;
+            ctx.lineWidth = 4.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px2, py2);
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(255, 249, 210, ${0.55 + fade * 0.45})`;
+            ctx.lineWidth = 2.1;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo((px + px2) * 0.5, (py + py2) * 0.5);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    const midLayerY = GROUND_Y - 195;
+    drawLayer(layers.volcanoMid, midLayerY, 0.14);
+    // 2) 中景玄武岩斷崖「動態熔岩大瀑布」：如天空之城瀑布般連續向下傾瀉的金白火流與底部翻騰火池！
+    const vfOff = (((scene.scroll * 0.14) % TILE) + TILE) % TILE;
+    const lavaFlowFast = (game.time * 96) % 32;
+    const lavaFlowMid = (game.time * 68) % 26;
+    for (const vf of volcanoFalls) {
+      for (let shift = -vfOff; shift < viewW; shift += TILE) {
+        const x = vf.x + shift;
+        if (x > viewW + 36 || x + vf.w < -36) continue;
+        const wy = midLayerY + vf.y;
+        const botY = wy + vf.h;
+
+        // 崖口翻湧溢出的滾燙亮白岩漿浪頭
+        const crest = 0.5 + 0.5 * Math.sin(game.time * 7.5 + vf.x);
+        ctx.fillStyle = '#fff3bf';
+        for (const ox of [4, 10, 16, 20]) {
+          ctx.beginPath();
+          ctx.arc(x + ox, wy + 2, 2.8 + (ox % 3 === 0 ? crest * 1.1 : 0), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 多道交錯高速向下奔流的金橘／熾白熔岩流絲
+        ctx.fillStyle = 'rgba(255, 214, 70, 0.88)';
+        for (let dy = lavaFlowFast; dy < vf.h - 14; dy += 32) {
+          roundRect(ctx, Math.round(x + 3), Math.round(wy + dy), 4, 15, 2);
+          ctx.fill();
+          roundRect(ctx, Math.round(x + 16), Math.round(wy + ((dy + 16) % (vf.h - 14))), 4, 14, 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255, 250, 220, 0.92)';
+        for (let dy = lavaFlowMid; dy < vf.h - 12; dy += 26) {
+          roundRect(ctx, Math.round(x + 9.5), Math.round(wy + dy), 4.5, 13, 2);
+          ctx.fill();
+        }
+        // 瀑布兩側飛濺滴落的熔岩火滴
+        for (let d = 0; d < 3; d++) {
+          const du = (game.time * 1.35 + d * 0.33 + vf.x * 0.01) % 1;
+          const dx = d % 2 === 0 ? x - 2.5 : x + vf.w + 2.5;
+          const dy = wy + 10 + du * (vf.h - 18);
+          ctx.fillStyle = '#ffa94d';
+          ctx.fillRect(Math.round(dx), Math.round(dy), 2.5, 5);
+        }
+
+        // 瀑布底部滾沸翻騰的岩漿激流火池與飛濺火星
+        const poolY = botY - 8;
+        ctx.fillStyle = `rgba(255, 146, 43, ${0.42 + crest * 0.3})`;
+        ctx.beginPath();
+        ctx.ellipse(x + vf.w * 0.5, poolY, 21 + crest * 5, 7 + crest * 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 243, 191, ${0.6 + crest * 0.32})`;
+        ctx.beginPath();
+        ctx.ellipse(x + vf.w * 0.5, poolY, 11 + crest * 3, 4 + crest, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     const lavaGlow = cachedGradient('volcanoGlow', () => {
       const gr = ctx.createLinearGradient(0, GROUND_Y - 170, 0, GROUND_Y);
       gr.addColorStop(0, 'rgba(255, 107, 53, 0)');
@@ -1663,6 +1790,464 @@
     drawVignette('sky');
   }
 
+  // 11. 聖誕小鎮：極光雪夜、聖誕老人馴鹿雪橇飛越夜空、煙囪白煙與飄雪
+  function drawXmasScene() {
+    skyGradient([[0, '#061124'], [0.38, '#0f2744'], [0.72, '#1d4c6e'], [1, '#3d7ea6']]);
+    twinkle(ambient.nightStars, '#fff9db', 0.02);
+
+    // 聖誕翠綠與玫瑰金極光波帶
+    ctx.save();
+    for (let b = 0; b < 2; b++) {
+      ctx.fillStyle = b === 0 ? 'rgba(56, 217, 169, 0.14)' : 'rgba(255, 143, 171, 0.11)';
+      ctx.beginPath();
+      const baseY = 58 + b * 28;
+      ctx.moveTo(0, baseY + 34);
+      for (let x = 0; x <= viewW + 40; x += 40) {
+        const wy = baseY + Math.sin(x * 0.012 + game.time * (0.9 + b * 0.3) + b * 2) * 14;
+        ctx.lineTo(x, wy);
+      }
+      ctx.lineTo(viewW + 40, baseY + 42);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 溫潤冬夜滿月
+    const moonX = Math.round(viewW * 0.8);
+    const moonY = 82;
+    const mg = cachedGradient(`xmasMoon:${moonX}`, () => {
+      const gr = ctx.createRadialGradient(moonX, moonY, 6, moonX, moonY, 64);
+      gr.addColorStop(0, 'rgba(255, 249, 219, 0.95)');
+      gr.addColorStop(0.45, 'rgba(255, 224, 130, 0.32)');
+      gr.addColorStop(1, 'rgba(255, 224, 130, 0)');
+      return gr;
+    });
+    ctx.fillStyle = mg;
+    ctx.fillRect(moonX - 64, moonY - 64, 128, 128);
+    ctx.fillStyle = '#fff9db';
+    pixelDisc(moonX, moonY, 20, 3);
+
+    drawLayer(layers.xmasSky, 0, 0.04);
+
+    // 高空動態飛越的「聖誕老人與雙馴鹿雪橇」＋金星尾跡
+    const sSpan = Math.max(W, viewW) + 260;
+    const sx = sSpan - 120 - (((scene.scroll * 0.09 + game.time * 48 + 220) % sSpan + sSpan) % sSpan);
+    if (sx > -90 && sx < viewW + 110) {
+      const sy = 88 + Math.sin(game.time * 2.2) * 8;
+      ctx.save();
+      ctx.translate(sx, sy);
+      // 魔法金粉星塵尾跡
+      for (let k = 1; k <= 6; k++) {
+        ctx.fillStyle = `rgba(255, 224, 102, ${0.72 - k * 0.1})`;
+        ctx.fillRect(22 + k * 9, 2 + Math.sin(game.time * 6 + k) * 3, 3, 3);
+      }
+      // 兩隻奔馳馴鹿與金色韁繩
+      ctx.strokeStyle = 'rgba(255, 212, 59, 0.7)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-36, -1);
+      ctx.lineTo(4, 1);
+      ctx.stroke();
+      for (const rx of [-42, -22]) {
+        const leap = Math.sin(game.time * 9 + rx) * 2.5;
+        ctx.fillStyle = '#8d5524';
+        ctx.beginPath();
+        ctx.ellipse(rx, leap, 7, 3.8, 0, 0, Math.PI * 2);
+        ctx.arc(rx - 6, leap - 4, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffd43b';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(rx - 6, leap - 6);
+        ctx.lineTo(rx - 4, leap - 11);
+        ctx.stroke();
+      }
+      // 紅鼻子魯道夫發光紅點
+      ctx.fillStyle = '#ff2a5f';
+      ctx.beginPath();
+      ctx.arc(-49.5, Math.sin(game.time * 9 - 42) * 2.5 - 4, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      // 紅色黃金雪橇、聖誕老人與禮物袋
+      ctx.fillStyle = '#e03131';
+      roundRect(ctx, 2, -5, 24, 10, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#ffd43b';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-2, 7);
+      ctx.lineTo(28, 7);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(11, -8, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e03131';
+      ctx.beginPath();
+      ctx.arc(11, -11, 3.5, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#38b000';
+      ctx.beginPath();
+      ctx.arc(20, -8, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawLayer(layers.xmasPeaks, GROUND_Y - 265, 0.08);
+    const townY = GROUND_Y - 210;
+    drawLayer(layers.xmasTown, townY, 0.16);
+    // 木屋煙囪動態裊裊白煙圈
+    const townOff = (((scene.scroll * 0.16) % TILE) + TILE) % TILE;
+    for (const hx of [105, 365, 635, 875]) {
+      for (let shift = -townOff; shift < viewW; shift += TILE) {
+        const cx = hx + 23 + shift;
+        if (cx < -20 || cx > viewW + 20) continue;
+        for (let p = 0; p < 3; p++) {
+          const u = (game.time * 0.55 + p * 0.33 + hx * 0.01) % 1;
+          ctx.fillStyle = `rgba(235, 248, 255, ${(1 - u) * 0.45})`;
+          ctx.beginPath();
+          ctx.arc(cx + Math.sin(u * 5 + hx) * 5, townY + 110 - u * 28, 3.5 + u * 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    drawLayer(layers.xmasNear, GROUND_Y - 96, 0.26);
+    // 漫天紛飛瑞雪
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < ambient.snowflakes.length; i++) {
+      const s = ambient.snowflakes[i];
+      if (s.x > viewW + 10) continue;
+      ctx.globalAlpha = i % 2 === 0 ? 0.88 : 0.52;
+      ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
+    }
+    ctx.globalAlpha = 1;
+    drawVignette('xmas');
+  }
+
+  // 12. 農曆新年：高空動態綻放煙火、冉冉升空祈福天燈、宮廷牌樓紅燈籠與迎春金粉
+  function drawLunarScene() {
+    skyGradient([[0, '#1e040d'], [0.36, '#570a1c'], [0.72, '#a11a27'], [1, '#e85d24']]);
+    twinkle(ambient.nightStars, '#ffe066', 0.02);
+
+    // 高空動態綻放的新春煙火（三組交錯週期盛開的牡丹金／桃紅／翠玉煙火環）
+    const fwSpots = [
+      [0.24, 86, 0.0, '#ffd43b', '#ff6b9d'],
+      [0.56, 68, 0.37, '#ff758f', '#fff3bf'],
+      [0.82, 98, 0.71, '#4de8ff', '#ffd43b'],
+    ];
+    for (const [rx, fy, phase, colA, colB] of fwSpots) {
+      const fx = viewW * rx;
+      const u = (game.time * 0.52 + phase) % 1;
+      const radius = 8 + Math.pow(u, 0.65) * 44;
+      const alpha = Math.max(0, 1 - u * 1.05);
+      if (alpha <= 0.03) continue;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      for (let k = 0; k < 12; k++) {
+        const a = (k * Math.PI) / 6 + phase;
+        const x1 = fx + Math.cos(a) * (radius * 0.42);
+        const y1 = fy + Math.sin(a) * (radius * 0.42);
+        const x2 = fx + Math.cos(a) * radius;
+        const y2 = fy + Math.sin(a) * radius + u * u * 8;
+        ctx.strokeStyle = k % 2 === 0 ? colA : colB;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.fillStyle = '#fff9db';
+        ctx.fillRect(Math.round(x2) - 1.5, Math.round(y2) - 1.5, 3, 3);
+      }
+      ctx.restore();
+    }
+
+    drawLayer(layers.lunarSky, 0, 0.04);
+
+    // 冉冉升空的祈福天燈群（暖橘金光緩緩飄向夜空）
+    const lSpan = Math.max(W, viewW) + 160;
+    for (let i = 0; i < 7; i++) {
+      const lx = (((i * 157 + 60 - scene.scroll * 0.07) % lSpan) + lSpan) % lSpan - 40;
+      if (lx < -30 || lx > viewW + 30) continue;
+      const cycle = (game.time * (0.09 + (i % 3) * 0.025) + i * 0.19) % 1;
+      const ly = GROUND_Y - 110 - cycle * (GROUND_Y - 145);
+      const sway = Math.sin(game.time * 1.8 + i * 2) * 6;
+      const sc = 0.72 + (i % 3) * 0.16;
+      ctx.save();
+      ctx.translate(lx + sway, ly);
+      ctx.scale(sc, sc);
+      ctx.fillStyle = 'rgba(255, 196, 77, 0.25)';
+      ctx.beginPath();
+      ctx.arc(0, 2, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff4d2e';
+      ctx.beginPath();
+      ctx.moveTo(-8, -9);
+      ctx.quadraticCurveTo(0, -13, 8, -9);
+      ctx.lineTo(6, 7);
+      ctx.lineTo(-6, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fff3bf';
+      ctx.beginPath();
+      ctx.arc(0, 5, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawLayer(layers.lunarFar, GROUND_Y - 260, 0.08);
+    drawLayer(layers.lunarTown, GROUND_Y - 215, 0.16);
+    drawLayer(layers.lunarNear, GROUND_Y - 92, 0.26);
+
+    // 飄舞迎春金箔與桃花瓣
+    for (let i = 0; i < 20; i++) {
+      const em = ambient.embers[i];
+      if (!em || em.x > viewW + 10) continue;
+      ctx.fillStyle = i % 2 === 0 ? '#ffd43b' : '#ff85a9';
+      ctx.globalAlpha = 0.75;
+      ctx.fillRect(Math.round(em.x), Math.round(em.y * 0.9), 3, 3);
+    }
+    ctx.globalAlpha = 1;
+    drawVignette('lunar');
+  }
+
+  // 13. 糖果王國（跑跑薑餅人甜點風）：棉花糖雲、馬卡龍飛艇、動態流淌熱巧克力／草莓糖漿瀑布
+  function drawCandyScene() {
+    skyGradient([[0, '#ff7aa8'], [0.38, '#ffa8c9'], [0.74, '#ffdbe9'], [1, '#fff7e8']]);
+    drawLayer(layers.candySky, 0, 0.04);
+    drawClouds(true);
+    drawLayer(layers.candyCastle, GROUND_Y - 265, 0.08);
+
+    const midY = GROUND_Y - 195;
+    drawLayer(layers.candyMid, midY, 0.15);
+    // 威化餅乾高台「動態流淌的熱巧克力＆草莓糖漿瀑布」＋底部鮮奶油泡泡池
+    const cfOff = (((scene.scroll * 0.15) % TILE) + TILE) % TILE;
+    const syrupFlow = (game.time * 74) % 30;
+    for (const cf of candyFalls) {
+      for (let shift = -cfOff; shift < viewW; shift += TILE) {
+        const x = cf.x + shift;
+        if (x > viewW + 32 || x + cf.w < -32) continue;
+        const wy = midY + cf.y;
+        const isChoco = cf.flavor === 'choco';
+        ctx.fillStyle = isChoco ? 'rgba(212, 145, 94, 0.85)' : 'rgba(255, 214, 232, 0.88)';
+        for (let dy = syrupFlow; dy < cf.h - 14; dy += 30) {
+          roundRect(ctx, Math.round(x + 4), Math.round(wy + dy), 3.5, 13, 2);
+          ctx.fill();
+          roundRect(ctx, Math.round(x + 14), Math.round(wy + ((dy + 15) % (cf.h - 14))), 4, 14, 2);
+          ctx.fill();
+        }
+        const bub = 0.5 + 0.5 * Math.sin(game.time * 4.6 + cf.x);
+        ctx.fillStyle = isChoco ? '#fff5e4' : '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(x + cf.w * 0.5, wy + cf.h - 8, 17 + bub * 3, 6 + bub * 1.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    drawLayer(layers.candyNear, GROUND_Y - 125, 0.26);
+    // 空中閃爍的彩虹糖粉星芒
+    const sugarCols = ['#ffffff', '#ffd43b', '#ff5d8f', '#4cc9f0'];
+    for (let i = 0; i < 16; i++) {
+      const f = ambient.fireflies[i];
+      if (!f || f.x > viewW + 10) continue;
+      ctx.fillStyle = sugarCols[i % 4];
+      ctx.globalAlpha = 0.55 + 0.4 * Math.sin(game.time * 4 + f.phase);
+      ctx.fillRect(Math.round(f.x), Math.round(f.y * 0.82), 3, 3);
+    }
+    ctx.globalAlpha = 1;
+    drawVignette('candy');
+  }
+
+  // 14. 珊瑚海宮（跑跑薑餅人海底珍珠神殿風）：波光折射光束、鬼蝠魟與發光水母、熱帶魚群與上升氣泡串
+  function drawOceanScene() {
+    skyGradient([[0, '#18b8d9'], [0.34, '#0c7fb0'], [0.72, '#084a82'], [1, '#052347']]);
+
+    // 海面穿透而下的動態搖曳波光束
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const sway = Math.sin(game.time * 1.1 + i * 1.6) * 22;
+      const rx = viewW * (0.14 + i * 0.24) + sway;
+      ctx.fillStyle = 'rgba(180, 248, 255, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(rx, 0);
+      ctx.lineTo(rx + 46, 0);
+      ctx.lineTo(rx + 96, GROUND_Y - 110);
+      ctx.lineTo(rx + 18, GROUND_Y - 110);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    drawLayer(layers.oceanSky, 0, 0.04);
+
+    // 上層海域優雅滑翔的鬼蝠魟（Manta Ray）與脈動發光水母
+    const oSpan = Math.max(W, viewW) + 220;
+    const mx = oSpan - 80 - (((scene.scroll * 0.075 + game.time * 28 + 140) % oSpan + oSpan) % oSpan);
+    if (mx > -50 && mx < viewW + 50) {
+      const my = 86 + Math.sin(game.time * 1.7) * 9;
+      const wing = Math.sin(game.time * 4.2) * 8;
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.fillStyle = 'rgba(7, 45, 86, 0.65)';
+      ctx.beginPath();
+      ctx.moveTo(-22, 0);
+      ctx.quadraticCurveTo(-4, -14 - wing, 14, -2);
+      ctx.lineTo(32, 3);
+      ctx.lineTo(14, 3);
+      ctx.quadraticCurveTo(-4, 11 + wing * 0.6, -22, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    for (const [seed, baseY, col] of [[120, 112, '#ffafcc'], [470, 78, '#90e0ef'], [790, 134, '#e0aaff']]) {
+      const jx = (((seed - scene.scroll * 0.085) % oSpan) + oSpan) % oSpan - 40;
+      if (jx < -30 || jx > viewW + 30) continue;
+      const pulse = Math.sin(game.time * 3.4 + seed);
+      const jy = baseY - pulse * 6;
+      ctx.save();
+      ctx.translate(jx, jy);
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10 + pulse * 1.2, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.3;
+      for (const tx of [-5, 0, 5]) {
+        ctx.beginPath();
+        ctx.moveTo(tx, 0);
+        ctx.quadraticCurveTo(tx + pulse * 3, 8, tx - pulse * 2, 16);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawLayer(layers.oceanPalace, GROUND_Y - 270, 0.08);
+    drawLayer(layers.oceanReef, GROUND_Y - 200, 0.16);
+
+    // 穿梭珊瑚間的繽紛熱帶小魚群
+    for (let i = 0; i < ambient.birds.length; i++) {
+      const b = ambient.birds[i];
+      if (b.x < -30 || b.x > viewW + 30) continue;
+      const fy = 150 + (i % 4) * 68 + Math.sin(game.time * 3 + b.phase) * 8;
+      ctx.fillStyle = i % 2 === 0 ? '#ffd166' : '#ff6b9d';
+      ctx.beginPath();
+      ctx.ellipse(b.x, fy, 7, 4, 0, 0, Math.PI * 2);
+      ctx.moveTo(b.x + 6, fy);
+      ctx.lineTo(b.x + 12, fy - 4);
+      ctx.lineTo(b.x + 12, fy + 4);
+      ctx.fill();
+    }
+
+    drawLayer(layers.oceanFloor, GROUND_Y - 105, 0.26);
+
+    // 海底持續冉冉上升的晶瑩氣泡串
+    ctx.strokeStyle = 'rgba(224, 251, 255, 0.72)';
+    ctx.lineWidth = 1.3;
+    for (let i = 0; i < 18; i++) {
+      const em = ambient.embers[i];
+      if (!em || em.x > viewW + 10) continue;
+      ctx.beginPath();
+      ctx.arc(em.x, em.y, 2 + (i % 3) * 1.4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    drawVignette('ocean');
+  }
+
+  // 15. 夢幻樂園（跑跑薑餅人嘉年華風）：高空動態雲霄飛車列車、即時旋轉巨型霓虹摩天輪與繽紛氣球
+  function drawCarnivalScene() {
+    skyGradient([[0, '#160b30'], [0.34, '#391968'], [0.68, '#822f8e'], [1, '#ffad69']]);
+    twinkle(ambient.nightStars, '#fff3bf', 0.02);
+
+    drawLayer(layers.carnivalSky, 0, 0.04);
+    // 沿著高空波浪軌道飛馳的發光雲霄飛車三節列車
+    const skyOff = (((scene.scroll * 0.04) % TILE) + TILE) % TILE;
+    const trainWorldX = (game.time * 165) % TILE;
+    for (let carIdx = 0; carIdx < 3; carIdx++) {
+      const wx = (((trainWorldX - carIdx * 18) % TILE) + TILE) % TILE;
+      for (let shift = -skyOff; shift < viewW; shift += TILE) {
+        const sx = wx + shift;
+        if (sx < -20 || sx > viewW + 20) continue;
+        const sy = 144 + Math.sin((wx / TILE) * Math.PI * 4) * 22;
+        ctx.fillStyle = carIdx === 0 ? '#ffd43b' : '#4cc9f0';
+        roundRect(ctx, sx - 7, sy - 6, 14, 7, 2.5);
+        ctx.fill();
+        ctx.fillStyle = '#ff4d6d';
+        ctx.fillRect(sx - 5, sy - 4, 10, 2.5);
+      }
+    }
+
+    const farY = GROUND_Y - 295;
+    drawLayer(layers.carnivalFar, farY, 0.09);
+    // 即時動態旋轉的「巨型霓虹摩天輪」（雙層發光輪圈、12 根輪輻與 8 個保持水平懸吊的彩色車廂）
+    const fwOff = (((scene.scroll * 0.09) % TILE) + TILE) % TILE;
+    const rot = game.time * 0.55;
+    const gondolaCols = ['#ff4d6d', '#ffd43b', '#4cc9f0', '#72efdd', '#ff922b', '#c77dff', '#ff70a6', '#80ed99'];
+    for (const wh of carnivalWheels) {
+      for (let shift = -fwOff; shift < viewW; shift += TILE) {
+        const cx = wh.x + shift;
+        if (cx < -wh.r - 30 || cx > viewW + wh.r + 30) continue;
+        const cy = farY + wh.hubY;
+        const r = wh.r;
+
+        // 摩天輪雙層霓虹輪圈與輪輻
+        ctx.strokeStyle = 'rgba(255, 212, 59, 0.82)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(76, 201, 240, 0.65)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 243, 191, 0.45)';
+        ctx.lineWidth = 1.3;
+        for (let k = 0; k < 12; k++) {
+          const a = rot + (k * Math.PI) / 6;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+          ctx.stroke();
+        }
+        // 8 個始終垂直向下懸掛的彩色摩天輪車廂
+        for (let g = 0; g < 8; g++) {
+          const a = rot + (g * Math.PI) / 4;
+          const gx = cx + Math.cos(a) * r;
+          const gy = cy + Math.sin(a) * r;
+          ctx.fillStyle = gondolaCols[g];
+          roundRect(ctx, gx - 6.5, gy + 1, 13, 10, 3);
+          ctx.fill();
+          ctx.fillStyle = '#fff9db';
+          ctx.fillRect(gx - 4, gy + 3, 8, 3.5);
+        }
+        // 摩天輪中心發光星盤軸心
+        ctx.fillStyle = '#ff4d6d';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff3bf';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    drawLayer(layers.carnivalMid, GROUND_Y - 195, 0.17);
+    drawLayer(layers.carnivalNear, GROUND_Y - 96, 0.26);
+
+    // 歡樂飄舞的嘉年華彩紙星塵
+    const confCols = ['#ffd43b', '#ff4d6d', '#4cc9f0', '#72efdd'];
+    for (let i = 0; i < 16; i++) {
+      const f = ambient.fireflies[i];
+      if (!f || f.x > viewW + 10) continue;
+      ctx.fillStyle = confCols[i % 4];
+      ctx.fillRect(Math.round(f.x), Math.round(f.y * 0.85), 3.2, 3.2);
+    }
+    drawVignette('carnival');
+  }
+
   const GROUND_STYLES = {
     day: { base: '#5fae4a', stripe: '#4e9a3c', top: '#7cc95f' },
     night: { base: '#24452f', stripe: '#1c3825', top: '#3d6b45' },
@@ -1674,6 +2259,11 @@
     graveyard: { base: '#1e1633', stripe: '#150f26', top: '#6c46a3' },
     volcano: { base: '#2b1114', stripe: '#47181d', top: '#ff6b35' },
     sky: { base: '#d8e8f8', stripe: '#bcd4ec', top: '#ffd166' },
+    xmas: { base: '#216e45', stripe: '#c92a2a', top: '#ffffff' },
+    lunar: { base: '#7c101c', stripe: '#5c0a14', top: '#ffd43b' },
+    candy: { base: '#d99152', stripe: '#c2783c', top: '#ff85b3' },
+    ocean: { base: '#16698a', stripe: '#0e4f6e', top: '#90e0ef' },
+    carnival: { base: '#34135c', stripe: '#521e8a', top: '#ffd43b' },
   };
 
   function drawSceneBackground(idx) {
@@ -1687,7 +2277,12 @@
     else if (id === 'snow') drawSnowScene();
     else if (id === 'graveyard') drawGraveyardScene();
     else if (id === 'volcano') drawVolcanoScene();
-    else drawSkyScene();
+    else if (id === 'sky') drawSkyScene();
+    else if (id === 'xmas') drawXmasScene();
+    else if (id === 'lunar') drawLunarScene();
+    else if (id === 'candy') drawCandyScene();
+    else if (id === 'ocean') drawOceanScene();
+    else drawCarnivalScene();
   }
 
   function drawSceneGround(idx) {
@@ -1744,6 +2339,23 @@
       ctx.fillRect(0, GROUND_Y, viewW, 5);
       ctx.fillStyle = '#ffd166';
       for (let x = -tileOff; x < viewW; x += 16) ctx.fillRect(x, GROUND_Y + 1, 8, 2);
+    } else if (id === 'candy') {
+      // 糖霜淋面與彩色糖珠地面邊條
+      ctx.fillRect(0, GROUND_Y, viewW, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, GROUND_Y, viewW, 2.5);
+      const spCols = ['#ffd43b', '#4cc9f0', '#ffffff', '#80ed99'];
+      for (let x = -tileOff, k = 0; x < viewW; x += 16, k++) {
+        ctx.fillStyle = spCols[k % 4];
+        ctx.fillRect(x, GROUND_Y + 3, 5, 2);
+      }
+    } else if (id === 'carnival') {
+      // 嘉年華燈泡跑馬燈邊條
+      ctx.fillRect(0, GROUND_Y, viewW, 4);
+      for (let x = -tileOff, k = 0; x < viewW; x += 16, k++) {
+        ctx.fillStyle = k % 2 === 0 ? '#ff4d6d' : '#4cc9f0';
+        ctx.fillRect(x + 2, GROUND_Y + 1, 4, 3);
+      }
     } else {
       ctx.fillRect(0, GROUND_Y, viewW, 5);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';

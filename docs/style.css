@@ -654,11 +654,11 @@ body::before {
   transform: translateY(1px);
 }
 
-/* 場景選擇（共 10 種：寬螢幕 5×2 格線，手機改為單列橫向滑動，不擠壓開始按鈕） */
+/* 場景選擇（共 15 種：寬螢幕 5×3 格線，手機改為單列橫向滑動，不擠壓開始按鈕） */
 .scene-picker {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: 7px;
   margin-bottom: 4px;
 }
 

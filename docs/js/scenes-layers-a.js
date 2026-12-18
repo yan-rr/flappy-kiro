@@ -9,7 +9,7 @@
  * ============================================================================= */
 (() => {
   const FK = window.__FK__;
-  const { W, H, GROUND_Y, mulberry32, roundRect } = FK;
+  const { W, H, GROUND_Y, LITE, mulberry32, roundRect } = FK;
 
   // ---------------------------------------------------------------------------
   // 場景：預先繪製的視差圖層（可無縫重複）
@@ -22,9 +22,14 @@
   const nightCampfires = []; // 夜晚森林營火座標，用於繪製躍動火光與火星
   const nightOwls = []; // 夜晚森林樹枝貓頭鷹座標，用於繪製眨眼金瞳
   const spaceDishes = []; // 太空月面基地雷達天線座標，用於繪製閃爍信標
+  const volcanoConesList = []; // 火山錐座標，用於繪製火山口噴發與斜坡動態流動熔岩河
+  const volcanoFalls = []; // 中景熔岩斷崖瀑布座標，用於繪製動態流瀉火瀑與滾沸岩漿池
+  const candyFalls = []; // 糖果王國巧克力／草莓糖漿瀑布座標，用於繪製動態流淌糖漿
+  const carnivalWheels = []; // 夢幻樂園摩天輪座標，用於繪製即時旋轉霓虹輪盤與車廂
 
   function makeLayer(height, seed, painter) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // 15 大場景共 60+ 張離屏視差圖層：桌機上限 1.5x、行動裝置（LITE）上限 1.25x，大幅降低逾半 GPU 紋理記憶體並杜絕 iOS/Android 換場景卡頓
+    const dpr = Math.min(window.devicePixelRatio || 1, LITE ? 1.25 : 1.5);
     const c = document.createElement('canvas');
     c.width = Math.round(TILE * dpr);
     c.height = Math.round(height * dpr);
@@ -1054,6 +1059,11 @@
       sky: vigDay,
       graveyard: vigNight,
       volcano: vigCity,
+      xmas: vigNight,
+      lunar: vigCity,
+      candy: vigDay,
+      ocean: vigNight,
+      carnival: vigCity,
     };
     layers.dayFar = makeLayer(185, 11, (c, rnd, h, primary) => {
       paintHills('#99d9b8', 6, 150, 230, 82, 132)(c, rnd, h);
@@ -1345,8 +1355,15 @@
     nightCampfires,
     nightOwls,
     spaceDishes,
+    volcanoConesList,
+    volcanoFalls,
+    candyFalls,
+    carnivalWheels,
     makeLayer,
     paintHills,
+    pine,
+    paintStars,
+    paintMountains,
     paintFluffyCluster,
     paintBalloon,
     cloudSprite,
