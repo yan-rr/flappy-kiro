@@ -160,7 +160,7 @@
     const prefix = fromMystery ? '寶箱：' : '';
     if (type === 'shield') {
       effects.shield = true;
-      floatText(x, y - 20, `${prefix}${def.name}！`, def.color, 24);
+      floatText(x, y - 18, `${prefix}${def.name}！`, def.color, 18);
       sfx.powerup();
     } else if (type === 'bomb') {
       const { cleared, gainedScore } = triggerBomb(x, y);
@@ -170,24 +170,24 @@
           : cleared > 0
             ? `${prefix}爆破清場 ×${cleared}！`
             : `${prefix}轟炸清場！`;
-      floatText(x, y - 20, label, '#ff922b', 24);
+      floatText(x, y - 18, label, '#ff922b', 18);
     } else if (type === 'dash') {
       effects.dash = def.duration;
-      floatText(x, y - 20, `${prefix}衝刺！`, def.color, 24);
+      floatText(x, y - 18, `${prefix}衝刺！`, def.color, 18);
       sfx.dash();
     } else if (type === 'giant') {
       effects.giant = def.duration;
       effects.tiny = 0; // 巨大化與縮小互斥，後取得的覆蓋前者
-      floatText(x, y - 20, `${prefix}巨大化！`, def.color, 24);
+      floatText(x, y - 18, `${prefix}巨大化！`, def.color, 18);
       sfx.powerup();
     } else if (type === 'tiny') {
       effects.tiny = def.duration;
       effects.giant = 0;
-      floatText(x, y - 20, `${prefix}縮小！`, def.color, 24);
+      floatText(x, y - 18, `${prefix}縮小！`, def.color, 18);
       sfx.powerup();
     } else {
       effects[type] = def.duration; // 重複取得時重新計時，不會疊加出錯
-      floatText(x, y - 20, `${prefix}${def.name}！`, def.color, 24);
+      floatText(x, y - 18, `${prefix}${def.name}！`, def.color, 18);
       sfx.powerup();
     }
     burst(x, y, def.color, 14, 220);
@@ -204,7 +204,7 @@
       if (Math.random() < 0.25) {
         const bonus = Math.floor(rand(8, 15));
         grantBonusCoins(bonus, x, y);
-        floatText(x, y - 22, `寶箱 +${bonus} 金幣！`, '#ffd43b', 24);
+        floatText(x, y - 20, `寶箱 +${bonus} 金幣！`, '#ffd43b', 18);
       } else {
         const pool = ['dash', 'giant', 'shield', 'magnet', 'double', 'tiny', 'slow', 'bomb'].filter((t) => {
           if (t === 'shield' && effects.shield) return false;

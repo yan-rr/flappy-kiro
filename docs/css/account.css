@@ -1173,10 +1173,14 @@ button.lv-card:focus-visible {
   }
 }
 
-/* 寬版面板：成就與任務清單在寬螢幕分兩欄 */
+/* 寬版面板：商店在寬螢幕排 4 欄（4×7 共 28 款造型），成就清單分兩欄 */
 @media (min-width: 760px) {
   .card.wide {
     width: min(100%, 720px);
+  }
+
+  .shop-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .ach-list {

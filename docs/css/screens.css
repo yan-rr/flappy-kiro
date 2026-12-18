@@ -114,8 +114,14 @@
 }
 
 .char-card.locked .char-preview {
-  filter: grayscale(0.7) brightness(0.75);
-  opacity: 0.8;
+  filter: grayscale(0.22) brightness(0.92);
+  opacity: 0.92;
+  transition: filter 0.18s, opacity 0.18s;
+}
+
+.char-card.locked:hover .char-preview {
+  filter: none;
+  opacity: 1;
 }
 
 .char-preview {

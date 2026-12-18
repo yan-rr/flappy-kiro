@@ -34,6 +34,7 @@
     ghostImgReady = ghostImg.naturalWidth > 0;
     spriteCache.clear();
     renderTitleGhost();
+    if (FK.game && FK.game.state === 'shop' && FK.renderShop) FK.renderShop();
   };
   ghostImg.onerror = () => {
     ghostImgReady = false; // 改用 Canvas 繪製的替代幽靈
@@ -192,6 +193,200 @@
       c.lineTo(-w * 0.41, h * 0.4 + Math.sin(t * 20) * 3);
       c.closePath();
       c.fill();
+    } else if (back === 'candyCaneBack') {
+      // 跑跑薑餅人經典背掛紅白拐杖糖
+      c.save();
+      c.translate(-w * 0.3, -h * 0.02);
+      c.rotate(-0.42);
+      c.lineCap = 'round';
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 6.2;
+      c.beginPath();
+      c.moveTo(0, h * 0.32);
+      c.lineTo(0, -h * 0.24);
+      c.arc(w * 0.13, -h * 0.24, w * 0.13, Math.PI, 0, false);
+      c.stroke();
+      c.strokeStyle = '#e03131';
+      c.setLineDash([4.2, 4.2]);
+      c.lineWidth = 5.4;
+      c.stroke();
+      c.setLineDash([]);
+      c.restore();
+    } else if (back === 'giftSack') {
+      // 聖誕老公公背後的金色束口禮物大布袋與探出的綠禮物盒
+      c.save();
+      c.translate(-w * 0.36, h * 0.06);
+      c.rotate(-0.18);
+      c.fillStyle = '#2f9e44';
+      c.fillRect(-5, -h * 0.27, 10, 9);
+      c.fillStyle = '#ffd43b';
+      c.fillRect(-1.2, -h * 0.27, 2.4, 9);
+      c.fillStyle = '#b07d4f';
+      c.strokeStyle = '#6c4726';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.ellipse(0, 2, w * 0.25, h * 0.23, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#c99364';
+      c.beginPath();
+      c.moveTo(-6, -h * 0.16);
+      c.lineTo(-9, -h * 0.24);
+      c.lineTo(8, -h * 0.23);
+      c.lineTo(5, -h * 0.15);
+      c.closePath();
+      c.fill();
+      c.fillStyle = '#ffd43b';
+      c.fillRect(-6, -h * 0.16, 12, 3.2);
+      c.restore();
+    } else if (back === 'hollyScarf') {
+      // 聖誕馴鹿隨風飄揚的紅綠格紋針織圍巾
+      const wave = Math.sin(t * 8) * 3.5;
+      c.lineCap = 'round';
+      c.strokeStyle = '#e03131';
+      c.lineWidth = 6;
+      c.beginPath();
+      c.moveTo(-w * 0.26, h * 0.14);
+      c.quadraticCurveTo(-w * 0.52, h * 0.1 + wave * 0.5, -w * 0.72, h * 0.22 + wave);
+      c.stroke();
+      c.strokeStyle = '#2f9e44';
+      c.setLineDash([3.5, 4.5]);
+      c.lineWidth = 5.4;
+      c.stroke();
+      c.setLineDash([]);
+    } else if (back === 'lionCloak') {
+      // 醒獅賀歲朱紅滾白毛金鱗披風
+      const wave = Math.sin(t * 6) * 3;
+      c.fillStyle = '#d90429';
+      c.beginPath();
+      c.moveTo(-w * 0.28, -h * 0.06);
+      c.quadraticCurveTo(-w * 0.6, h * 0.18, -w * 0.5 + wave, h * 0.43);
+      c.lineTo(w * 0.38 + wave * 0.5, h * 0.41);
+      c.quadraticCurveTo(w * 0.44, h * 0.14, w * 0.26, -h * 0.06);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 2;
+      c.stroke();
+      c.fillStyle = '#ffffff';
+      for (let i = -2; i <= 2; i++) {
+        c.beginPath();
+        c.arc(i * w * 0.17 + wave * 0.4 - w * 0.05, h * 0.41, 3.6, 0, Math.PI * 2);
+        c.fill();
+      }
+    } else if (back === 'creamCape') {
+      // 奶油泡芙魔法師的鮮奶油草莓淋醬波浪斗篷
+      const wave = Math.sin(t * 5.5) * 2.5;
+      c.fillStyle = '#fff9db';
+      c.strokeStyle = '#ff70a6';
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.moveTo(-w * 0.28, -h * 0.06);
+      c.quadraticCurveTo(-w * 0.56, h * 0.2, -w * 0.46 + wave, h * 0.41);
+      c.quadraticCurveTo(-w * 0.2, h * 0.47, 0, h * 0.41);
+      c.quadraticCurveTo(w * 0.2, h * 0.47, w * 0.42 + wave * 0.5, h * 0.4);
+      c.quadraticCurveTo(w * 0.48, h * 0.16, w * 0.26, -h * 0.06);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    } else if (back === 'fortuneRibbon') {
+      // 招財福神環繞雙肩的祥雲紅金飛天披帛
+      const wave = Math.sin(t * 5) * 2.5;
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 5.5;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.arc(0, -h * 0.02 + wave * 0.3, w * 0.56, Math.PI * 0.85, Math.PI * 0.15, false);
+      c.stroke();
+      c.strokeStyle = '#e03131';
+      c.lineWidth = 3.2;
+      c.stroke();
+    } else if (back === 'waterWings') {
+      // 滄海仙子半透明流動碧海羽翼與水珠
+      for (const s of [-1, 1]) {
+        c.save();
+        c.translate(s * w * 0.24, -h * 0.04);
+        c.scale(s, 1);
+        c.rotate(-0.14 + flap * 1.15);
+        c.fillStyle = 'rgba(114, 239, 221, 0.72)';
+        c.strokeStyle = '#caf0f8';
+        c.lineWidth = 1.3;
+        c.beginPath();
+        c.moveTo(0, -2);
+        c.quadraticCurveTo(w * 0.46, -h * 0.34, w * 0.58, -h * 0.06);
+        c.quadraticCurveTo(w * 0.44, h * 0.1, w * 0.24, h * 0.12);
+        c.quadraticCurveTo(w * 0.34, h * 0.24, 0, h * 0.16);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(w * 0.4, -h * 0.08, 2, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+    } else if (back === 'cacaoCape') {
+      // 黑巧騎士皇家深可可披風與背後大劍劍柄
+      const wave = Math.sin(t * 5) * 2.5;
+      c.save();
+      c.translate(w * 0.28, -h * 0.18);
+      c.rotate(0.45);
+      c.fillStyle = '#ced4da';
+      c.fillRect(-1.8, -14, 3.6, 14);
+      c.fillStyle = '#ffd43b';
+      c.fillRect(-6, -4, 12, 3);
+      c.fillStyle = '#9775fa';
+      c.beginPath();
+      c.arc(0, -15, 3, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      c.fillStyle = '#3b1f2b';
+      c.beginPath();
+      c.moveTo(-w * 0.3, -h * 0.08);
+      c.quadraticCurveTo(-w * 0.58, h * 0.2, -w * 0.48 + wave, h * 0.44);
+      c.lineTo(w * 0.38 + wave * 0.5, h * 0.42);
+      c.quadraticCurveTo(w * 0.46, h * 0.14, w * 0.28, -h * 0.08);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = '#c084fc';
+      c.lineWidth = 1.8;
+      c.stroke();
+    } else if (back === 'circusCape') {
+      // 星光馬戲團長紅紫燕尾禮服披風與金色肩章
+      const wave = Math.sin(t * 5.5) * 2.5;
+      c.fillStyle = '#701a75';
+      c.beginPath();
+      c.moveTo(-w * 0.3, -h * 0.07);
+      c.lineTo(-w * 0.52 + wave, h * 0.42);
+      c.lineTo(-w * 0.08, h * 0.28);
+      c.lineTo(w * 0.08, h * 0.28);
+      c.lineTo(w * 0.48 + wave * 0.5, h * 0.42);
+      c.lineTo(w * 0.3, -h * 0.07);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.8;
+      c.stroke();
+    } else if (back === 'moonVeil') {
+      // 星月魔女流淌的午夜星河長披紗與閃爍星點
+      const wave = Math.sin(t * 4.5) * 3;
+      c.fillStyle = '#1e1b4b';
+      c.beginPath();
+      c.moveTo(-w * 0.32, -h * 0.12);
+      c.quadraticCurveTo(-w * 0.62, h * 0.18, -w * 0.52 + wave, h * 0.45);
+      c.quadraticCurveTo(-w * 0.05, h * 0.5, w * 0.44 + wave * 0.5, h * 0.42);
+      c.quadraticCurveTo(w * 0.5, h * 0.12, w * 0.3, -h * 0.12);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.6;
+      c.stroke();
+      c.fillStyle = '#fff3bf';
+      for (const [sx, sy, sr] of [[-w * 0.38, h * 0.16, 1.8], [-w * 0.34, h * 0.33, 2.1], [w * 0.33, h * 0.26, 1.7]]) {
+        c.beginPath();
+        c.arc(sx + wave * 0.3, sy, sr, 0, Math.PI * 2);
+        c.fill();
+      }
     }
     c.restore();
   }
@@ -508,6 +703,415 @@
       c.closePath();
       c.fill();
       c.stroke();
+    } else if (type === 'gingerIcing') {
+      // 勇敢薑餅：白色糖霜捲髮、糖霜眉與雙色糖果鈕扣
+      const by = top + h * 0.07;
+      c.fillStyle = '#ffffff';
+      c.strokeStyle = '#e9ecef';
+      c.lineWidth = 1.2;
+      for (const [dx, dy, r] of [[-7, -1, 4.8], [0, -4, 5.8], [7, -1, 4.4]]) {
+        c.beginPath();
+        c.arc(dx, by + dy, r, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 2.2;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(-w * 0.18, top + h * 0.21);
+      c.quadraticCurveTo(-w * 0.07, top + h * 0.16, -w * 0.01, top + h * 0.2);
+      c.moveTo(w * 0.07, top + h * 0.2);
+      c.quadraticCurveTo(w * 0.16, top + h * 0.16, w * 0.24, top + h * 0.22);
+      c.stroke();
+      for (const [cy, col] of [[h * 0.13, '#38d9a9'], [h * 0.27, '#ff4d6d']]) {
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(w * 0.04, cy, 4.2, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = col;
+        c.beginPath();
+        c.arc(w * 0.04, cy, 3.1, 0, Math.PI * 2);
+        c.fill();
+      }
+    } else if (type === 'santaHat') {
+      // 聖誕老公公：蓬鬆白毛邊紅絨聖誕帽、白絨球、可愛白鬍鬚與金扣腰帶
+      const by = top + h * 0.1;
+      const bob = Math.sin(t * 5) * 1.2;
+      c.fillStyle = '#e03131';
+      c.strokeStyle = '#a51111';
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.moveTo(-w * 0.36, by);
+      c.quadraticCurveTo(-w * 0.1, by - h * 0.34, w * 0.38, by - h * 0.08 + bob);
+      c.lineTo(w * 0.34, by + 2);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#ffffff';
+      for (const dx of [-0.28, -0.14, 0, 0.14, 0.28]) {
+        c.beginPath();
+        c.arc(dx * w, by, 4.4, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.beginPath();
+      c.arc(w * 0.4, by - h * 0.06 + bob, 4.8, 0, Math.PI * 2);
+      c.fill();
+      // 雙頰下方蓬鬆小巧白鬍子（不遮擋黑眼睛）
+      c.fillStyle = '#ffffff';
+      c.strokeStyle = '#dee2e6';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.ellipse(-w * 0.07, h * 0.06, 6.2, 3.6, -0.2, 0, Math.PI * 2);
+      c.ellipse(w * 0.13, h * 0.06, 6.2, 3.6, 0.2, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      // 聖誕金扣腰帶
+      c.fillStyle = '#212529';
+      c.fillRect(-w * 0.34, h * 0.23, w * 0.68, 4.2);
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.8;
+      c.strokeRect(-3, h * 0.22, 8, 6.2);
+    } else if (type === 'antlers') {
+      // 聖誕馴鹿：分岔鹿角、可愛鹿耳、發光紅鼻子與金鈴項圈
+      const by = top + h * 0.1;
+      for (const s of [-1, 1]) {
+        c.fillStyle = '#b06d3b';
+        c.beginPath();
+        c.ellipse(s * w * 0.38, by + 3, 5.5, 3, s * 0.35, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#ffc9c9';
+        c.beginPath();
+        c.ellipse(s * w * 0.38, by + 3, 3.2, 1.5, s * 0.35, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = '#7f4f24';
+        c.lineWidth = 2.6;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(s * w * 0.18, by);
+        c.quadraticCurveTo(s * w * 0.32, by - 9, s * w * 0.34, by - 17);
+        c.moveTo(s * w * 0.28, by - 9);
+        c.lineTo(s * w * 0.42, by - 12);
+        c.moveTo(s * w * 0.3, by - 12);
+        c.lineTo(s * w * 0.2, by - 16);
+        c.stroke();
+      }
+      // 魯道夫發光紅鼻頭
+      c.fillStyle = '#ff2a2a';
+      c.beginPath();
+      c.arc(w * 0.04, -h * 0.05, 3.8, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.arc(w * 0.01, -h * 0.07, 1.3, 0, Math.PI * 2);
+      c.fill();
+      // 紅項圈與金鈴鐺
+      c.fillStyle = '#c92a2a';
+      c.fillRect(-w * 0.28, h * 0.17, w * 0.56, 3.8);
+      c.fillStyle = '#ffd43b';
+      c.strokeStyle = '#b45309';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.arc(w * 0.02, h * 0.22, 4.4, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#5c3c00';
+      c.fillRect(w * 0.02 - 0.8, h * 0.22, 1.6, 3);
+    } else if (type === 'lionHead') {
+      // 醒獅賀歲：廣東醒獅絨毛頭冠、額鏡獨角與胸前中國結
+      const by = top + h * 0.11;
+      c.fillStyle = '#d90429';
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(-w * 0.42, by + 4);
+      c.quadraticCurveTo(0, by - 18, w * 0.42, by + 4);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      // 醒獅金角
+      c.fillStyle = '#ffd43b';
+      c.beginPath();
+      c.moveTo(-3.5, by - 9);
+      c.lineTo(0, by - 18);
+      c.lineTo(3.5, by - 9);
+      c.closePath();
+      c.fill();
+      // 蓬鬆白毛球滾邊與耳球
+      c.fillStyle = '#ffffff';
+      for (const [dx, dy, r] of [[-0.4, 4, 4.5], [-0.24, 1, 4.2], [0, -1, 4.4], [0.24, 1, 4.2], [0.4, 4, 4.5]]) {
+        c.beginPath();
+        c.arc(dx * w, by + dy, r, 0, Math.PI * 2);
+        c.fill();
+      }
+      // 額前寶鏡
+      c.fillStyle = '#4de8ff';
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.arc(0, by - 6, 3.6, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      // 胸前迎春紅金中國結
+      c.fillStyle = '#d90429';
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(w * 0.02, h * 0.16);
+      c.lineTo(w * 0.02 + 5, h * 0.22);
+      c.lineTo(w * 0.02, h * 0.28);
+      c.lineTo(w * 0.02 - 5, h * 0.22);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    } else if (type === 'creamBeret') {
+      // 奶油泡芙：擠花鮮奶油貝雷帽、草莓醬櫻桃與漂浮星芒甜點魔杖
+      const by = top + h * 0.1;
+      c.fillStyle = '#fffdf7';
+      c.strokeStyle = '#f3d9b1';
+      c.lineWidth = 1.3;
+      for (const [dx, dy, r] of [[-9, -2, 6.2], [9, -2, 6.2], [-5, -7, 6.5], [5, -7, 6.5], [0, -9, 7.5]]) {
+        c.beginPath();
+        c.arc(dx, by + dy, r, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+      // 櫻桃與薄荷葉
+      c.fillStyle = '#40c057';
+      c.beginPath();
+      c.ellipse(5, by - 15, 4.5, 2.2, -0.4, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#e03131';
+      c.beginPath();
+      c.arc(0, by - 15, 4.2, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.arc(-1.3, by - 16.2, 1.3, 0, Math.PI * 2);
+      c.fill();
+      // 身旁漂浮星芒甜點魔杖
+      const wy = h * 0.05 + Math.sin(t * 5) * 2;
+      c.strokeStyle = '#e67700';
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.moveTo(w * 0.44, wy + 10);
+      c.lineTo(w * 0.54, wy - 5);
+      c.stroke();
+      c.fillStyle = '#ffd43b';
+      c.beginPath();
+      c.arc(w * 0.55, wy - 7, 4.2, 0, Math.PI * 2);
+      c.fill();
+    } else if (type === 'fortuneHat') {
+      // 招財福神：金翅展角財神官帽、翡翠帽正與胸前金元寶
+      const by = top + h * 0.1;
+      // 左右水平金邊紅展角與流蘇
+      c.fillStyle = '#c92a2a';
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.5;
+      for (const s of [-1, 1]) {
+        roundRect(c, s > 0 ? w * 0.24 : -w * 0.62, by - 7, w * 0.38, 5.5, 2.5);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#ffd43b';
+        c.beginPath();
+        c.arc(s * w * 0.58, by + 2, 2, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#c92a2a';
+      }
+      // 官帽主體
+      roundRect(c, -w * 0.3, by - 10, w * 0.6, 10, 3);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#b91c1c';
+      roundRect(c, -w * 0.2, by - 17, w * 0.4, 8, 3);
+      c.fill();
+      c.stroke();
+      // 翡翠寶玉
+      c.fillStyle = '#2ec4b6';
+      c.beginPath();
+      c.arc(0, by - 5, 3.2, 0, Math.PI * 2);
+      c.fill();
+      // 胸前招財大金元寶
+      const iy = h * 0.23;
+      c.fillStyle = '#fff3bf';
+      c.beginPath();
+      c.arc(w * 0.02, iy - 2, 4.5, Math.PI, 0);
+      c.fill();
+      c.fillStyle = '#fcc419';
+      c.strokeStyle = '#b45309';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(w * 0.02 - 9, iy - 2);
+      c.lineTo(w * 0.02 + 9, iy - 2);
+      c.lineTo(w * 0.02 + 6, iy + 4.5);
+      c.lineTo(w * 0.02 - 6, iy + 4.5);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    } else if (type === 'pearlTiara') {
+      // 滄海仙子：珊瑚粉金貝殼珍珠冠、透明人魚耳鰭與環繞海藍淚滴寶石
+      const by = top + h * 0.09;
+      // 兩側半透明人魚耳鰭
+      for (const s of [-1, 1]) {
+        c.fillStyle = 'rgba(114, 239, 221, 0.8)';
+        c.strokeStyle = '#caf0f8';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(s * w * 0.34, -h * 0.12);
+        c.lineTo(s * w * 0.54, -h * 0.2);
+        c.lineTo(s * w * 0.5, -h * 0.05);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
+      // 貝殼皇冠
+      c.fillStyle = '#ffafcc';
+      c.strokeStyle = '#ffd166';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(0, by, 10, Math.PI, 0);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#ffffff';
+      for (const [px, py, pr] of [[-11, by - 1, 2.3], [0, by - 4, 3.4], [11, by - 1, 2.3]]) {
+        c.beginPath();
+        c.arc(px, py, pr, 0, Math.PI * 2);
+        c.fill();
+      }
+      // 胸前海藍水滴寶石
+      c.fillStyle = '#00bbf9';
+      c.strokeStyle = '#caf0f8';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(w * 0.03, h * 0.15);
+      c.quadraticCurveTo(w * 0.03 + 5, h * 0.22, w * 0.03, h * 0.27);
+      c.quadraticCurveTo(w * 0.03 - 5, h * 0.22, w * 0.03, h * 0.15);
+      c.fill();
+      c.stroke();
+    } else if (type === 'cacaoHelm') {
+      // 黑巧騎士：白巧雙翼聖騎頭冠、紫晶額徽與深可可肩甲
+      const by = top + h * 0.11;
+      // 銀邊深可可肩甲
+      for (const s of [-1, 1]) {
+        c.fillStyle = '#3b1f2b';
+        c.strokeStyle = '#e9ecef';
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.ellipse(s * w * 0.34, h * 0.15, 6.5, 4.2, s * 0.3, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+      // 騎士雙翼頭冠
+      c.fillStyle = '#f8f9fa';
+      c.strokeStyle = '#495057';
+      c.lineWidth = 1.3;
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(s * w * 0.2, by - 2);
+        c.lineTo(s * w * 0.48, by - 14);
+        c.lineTo(s * w * 0.42, by + 1);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
+      c.fillStyle = '#3b1f2b';
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(-w * 0.28, by + 1);
+      c.lineTo(-w * 0.22, by - 9);
+      c.lineTo(0, by - 15);
+      c.lineTo(w * 0.22, by - 9);
+      c.lineTo(w * 0.28, by + 1);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#c084fc';
+      c.beginPath();
+      c.moveTo(0, by - 11);
+      c.lineTo(3.5, by - 5.5);
+      c.lineTo(0, by);
+      c.lineTo(-3.5, by - 5.5);
+      c.closePath();
+      c.fill();
+    } else if (type === 'topHat') {
+      // 星光馬戲團長：微斜紫金高禮帽、星芒帽徽與荷葉邊紅領結
+      const by = top + h * 0.09;
+      c.save();
+      c.translate(0, by);
+      c.rotate(-0.08);
+      c.fillStyle = '#581c87';
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.ellipse(0, 0, w * 0.44, 4.2, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      roundRect(c, -w * 0.25, -16, w * 0.5, 16, 2.5);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#ff4d6d';
+      c.fillRect(-w * 0.24, -6, w * 0.48, 4.2);
+      c.fillStyle = '#ffd43b';
+      c.beginPath();
+      c.arc(0, -9, 3.2, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      // 白色荷葉領與紅蝴蝶領結
+      c.fillStyle = '#ffffff';
+      for (const dx of [-8, -3, 3, 8]) {
+        c.beginPath();
+        c.arc(w * 0.02 + dx, h * 0.19, 3.4, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = '#e03131';
+      c.beginPath();
+      c.ellipse(w * 0.02 - 4.5, h * 0.19, 4.5, 2.8, -0.2, 0, Math.PI * 2);
+      c.ellipse(w * 0.02 + 4.5, h * 0.19, 4.5, 2.8, 0.2, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#ffd43b';
+      c.beginPath();
+      c.arc(w * 0.02, h * 0.19, 2, 0, Math.PI * 2);
+      c.fill();
+    } else if (type === 'crescentHat') {
+      // 星月魔女：彎月星辰夜空魔導帽與搖曳垂星吊墜
+      const by = top + h * 0.1;
+      const sway = Math.sin(t * 4) * 1.8;
+      c.fillStyle = '#1e1b4b';
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.ellipse(0, by, w * 0.48, 4.8, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#312e81';
+      c.beginPath();
+      c.moveTo(-w * 0.28, by);
+      c.quadraticCurveTo(-w * 0.12, by - 19, w * 0.28, by - 15);
+      c.quadraticCurveTo(w * 0.14, by - 7, w * 0.28, by);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      // 帽尖垂墜搖曳金星與額前小彎月
+      c.strokeStyle = '#ffd43b';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(w * 0.28, by - 15);
+      c.lineTo(w * 0.34 + sway, by - 7);
+      c.stroke();
+      c.fillStyle = '#fff3bf';
+      c.beginPath();
+      c.arc(w * 0.34 + sway, by - 6, 3, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#ffd43b';
+      c.beginPath();
+      c.arc(-2, by - 7, 3.8, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#312e81';
+      c.beginPath();
+      c.arc(0, by - 8, 3.2, 0, Math.PI * 2);
+      c.fill();
     } else if (type === 'visor') {
       // 賽博耳機與霓虹護目鏡
       const vy = -h * 0.16;

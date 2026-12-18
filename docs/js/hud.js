@@ -423,11 +423,21 @@
   // HUD 動畫狀態：分數彈跳、金幣計數彈跳、飛向計數器的金幣
   const HUD_COIN = { x: 30, y: 31 };
 
+  const SHORT_BUFF_NAME = {
+    shield: '護盾',
+    magnet: '磁鐵',
+    slow: '減速',
+    double: '雙倍',
+    dash: '衝刺',
+    giant: '巨大',
+    tiny: '縮小',
+  };
+
   function hudText(text, x, y, size, align = 'left', color = '#fff', family = FONT_PIXEL) {
     ctx.font = `${family === FONT_PIXEL ? 400 : 400} ${size}px ${family}`;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = Math.max(4, size / 5);
+    ctx.lineWidth = size <= 11 ? 2.6 : Math.max(4, size / 5);
     ctx.lineJoin = 'round';
     ctx.strokeStyle = 'rgba(8, 10, 28, 0.9)';
     ctx.strokeText(text, x, y);
@@ -436,8 +446,8 @@
   }
 
   // 缺角的像素面板
-  function hudPanel(x, y, w, h, border = 'rgba(76, 85, 179, 0.9)', fill = 'rgba(8, 10, 28, 0.72)') {
-    const n = 3;
+  function hudPanel(x, y, w, h, border = 'rgba(76, 85, 179, 0.9)', fill = 'rgba(8, 10, 28, 0.72)', thin = false) {
+    const n = thin ? 2 : 3;
     ctx.beginPath();
     ctx.moveTo(x + n, y);
     ctx.lineTo(x + w - n, y);
@@ -454,20 +464,20 @@
     ctx.closePath();
     ctx.fillStyle = fill;
     ctx.fill();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = thin ? 1.5 : 2;
     ctx.strokeStyle = border;
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
-    ctx.fillRect(x + n, y + 2, w - n * 2, 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.fillRect(x + n, y + (thin ? 1 : 2), w - n * 2, thin ? 1 : 2);
   }
 
   // 分段像素進度條
   function segBar(x, y, w, h, ratio, color, segs) {
-    const gap = 2;
+    const gap = h <= 2.5 ? 1.5 : 2;
     const sw = (w - gap * (segs - 1)) / segs;
     const lit = Math.ceil(clamp(ratio, 0, 1) * segs);
     for (let i = 0; i < segs; i++) {
-      ctx.fillStyle = i < lit ? color : 'rgba(255, 255, 255, 0.1)';
+      ctx.fillStyle = i < lit ? color : 'rgba(255, 255, 255, 0.12)';
       ctx.fillRect(Math.round(x + i * (sw + gap)), y, Math.max(1, Math.round(sw)), h);
     }
   }
@@ -570,27 +580,45 @@
     ctx.restore();
     hudText(coinText, 48, 32, 15, 'left', '#ffcc33', FONT_ARCADE);
 
-    // 目前道具：圖示 + 名稱 + 分段剩餘時間（窄螢幕限時模式下移到倒數面板下方避免重疊）
-    let y = vp.viewW < 480 ? (game.mode === 'timed' ? 136 + timerShift : 84 + Math.round(bAlpha * 12)) : 62;
+    // 目前生效道具：輕巧半透明迷你膠囊（大幅縮小面積；窄螢幕限時模式於倒數下方橫向並排，不擋飛行視野）
+    const compact = vp.viewW < 480;
+    const startX = compact ? 8 : 12;
+    const bw = compact ? 80 : 96;
+    const bh = compact ? 18 : 20;
+    const horizTimed = compact && game.mode === 'timed';
+    const cols = horizTimed ? Math.max(1, Math.floor((vp.viewW - startX * 2 + 4) / (bw + 4))) : 1;
+    const scoreWide = compact && scoreText.length >= 3 && vp.viewW < 340;
+    const startY = compact
+      ? game.mode === 'timed'
+        ? 133 + timerShift
+        : (scoreWide ? 76 : 53) + Math.round(bAlpha * 10)
+      : 54;
+    let slot = 0;
     for (const type of POWERUP_TYPES) {
       const def = POWERUPS[type];
       if (def.instant) continue;
       const active = type === 'shield' ? effects.shield : effects[type] > 0;
       if (!active) continue;
+      const col = slot % cols;
+      const row = Math.floor(slot / cols);
+      const px = startX + col * (bw + 4);
+      const py = startY + row * (bh + 3);
       const blink = type !== 'shield' && effects[type] < 1.5 && Math.floor(game.time * 8) % 2 === 0;
-      ctx.globalAlpha = blink ? 0.5 : 1;
-      hudPanel(12, y, 176, 34, def.color);
-      drawPowerupBadge(ctx, type, 30, y + 17, 11);
-      hudText(def.name, 48, y + 11, 13, 'left', '#ffffff');
+      ctx.globalAlpha = blink ? 0.48 : 0.92;
+      hudPanel(px, py, bw, bh, def.color, 'rgba(8, 10, 28, 0.50)', true);
+      drawPowerupBadge(ctx, type, px + (compact ? 9.5 : 11), py + bh / 2, compact ? 5.8 : 6.8);
+      const tx = px + (compact ? 18 : 21);
+      const ty = py + (compact ? 6.5 : 7.2);
+      hudText(SHORT_BUFF_NAME[type] || def.name, tx, ty, compact ? 9 : 10, 'left', '#ffffff');
       if (type === 'shield') {
-        hudText('ON', 176, y + 11, 9, 'right', def.color, FONT_ARCADE);
-        segBar(48, y + 22, 128, 5, 1, def.color, 10);
+        hudText('ON', px + bw - (compact ? 4 : 5.5), ty, compact ? 6.5 : 7.5, 'right', def.color, FONT_ARCADE);
+        segBar(tx, py + bh - (compact ? 4 : 4.5), bw - (compact ? 22 : 26.5), compact ? 2 : 2.5, 1, def.color, 8);
       } else {
-        hudText(`${Math.ceil(effects[type])}s`, 176, y + 11, 9, 'right', '#ffffff', FONT_ARCADE);
-        segBar(48, y + 22, 128, 5, effects[type] / def.duration, def.color, 10);
+        hudText(`${Math.ceil(effects[type])}s`, px + bw - (compact ? 4 : 5.5), ty, compact ? 6.5 : 7.5, 'right', '#fff3bf', FONT_ARCADE);
+        segBar(tx, py + bh - (compact ? 4 : 4.5), bw - (compact ? 22 : 26.5), compact ? 2 : 2.5, effects[type] / def.duration, def.color, 8);
       }
       ctx.globalAlpha = 1;
-      y += 42;
+      slot += 1;
     }
     ctx.restore();
   }
